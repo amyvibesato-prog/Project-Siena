@@ -1,0 +1,441 @@
+import React, { useEffect, useId, useRef, useState } from 'react';
+import {
+  FilePlus2,
+  FolderDown,
+  Sparkles,
+  Upload,
+  X,
+} from 'lucide-react';
+import type {
+  GameProject,
+  ProfileSourceMode,
+  SaveProfile,
+  VirtualSaveFile,
+} from '../types/bridge';
+import {
+  buildProfileFilePreview,
+  computeSha256Hex,
+  formatBytes,
+  shortHash,
+} from '../utils/bridgeEngine';
+
+export interface UploadedSaveMeta {
+  fileName: string;
+  fileSizeBytes: number;
+  fileHash: string;
+  mtime: number;
+}
+
+export interface ProfileFormSubmitPayload {
+  name: string;
+  note?: string;
+  sourceMode: ProfileSourceMode;
+  uploadedFile: UploadedSaveMeta | null;
+}
+
+interface ProfileFormModalProps {
+  isOpen: boolean;
+  mode: 'create' | 'rename';
+  game: GameProject | null;
+  existingProfiles: SaveProfile[];
+  editingProfile: SaveProfile | null;
+  gameFolderFile: VirtualSaveFile | null;
+  onClose: () => void;
+  onSubmit: (payload: ProfileFormSubmitPayload) => Promise<void>;
+}
+
+export const ProfileFormModal: React.FC<ProfileFormModalProps> = ({
+  isOpen,
+  mode,
+  game,
+  existingProfiles,
+  editingProfile,
+  gameFolderFile,
+  onClose,
+  onSubmit,
+}) => {
+  const [name, setName] = useState('');
+  const [note, setNote] = useState('');
+  const [sourceMode, setSourceMode] =
+    useState<ProfileSourceMode>('import_game_folder');
+  const [uploadedFile, setUploadedFile] = useState<UploadedSaveMeta | null>(
+    null
+  );
+  const [isHashing, setIsHashing] = useState(false);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [sourceError, setSourceError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const titleId = useId();
+  const nameId = useId();
+  const noteId = useId();
+
+  useEffect(() => {
+    if (isOpen) {
+      setName(mode === 'rename' && editingProfile ? editingProfile.name : '');
+      setNote(
+        mode === 'rename' && editingProfile ? editingProfile.note ?? '' : ''
+      );
+      setSourceMode(gameFolderFile ? 'import_game_folder' : 'empty_slot');
+      setUploadedFile(null);
+      setIsHashing(false);
+      setNameError(null);
+      setSourceError(null);
+      setIsSubmitting(false);
+      window.setTimeout(() => {
+        nameInputRef.current?.focus();
+        if (mode === 'rename') {
+          nameInputRef.current?.select();
+        }
+      }, 20);
+    }
+  }, [isOpen, mode, editingProfile, gameFolderFile]);
+
+  if (!isOpen || !game) {
+    return null;
+  }
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      return;
+    }
+
+    setIsHashing(true);
+    setSourceError(null);
+    try {
+      const buffer = await file.arrayBuffer();
+      const fileHash = await computeSha256Hex(buffer);
+      setUploadedFile({
+        fileName: file.name,
+        fileSizeBytes: file.size,
+        fileHash,
+        mtime: file.lastModified || Date.now(),
+      });
+    } catch {
+      setSourceError('Не вдалося обчислити SHA-256 вибраного файлу');
+      setUploadedFile(null);
+    } finally {
+      setIsHashing(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setNameError('Вкажіть назву профілю');
+      return;
+    }
+    if (trimmed.length > 64) {
+      setNameError('Назва профілю не повинна перевищувати 64 символи');
+      return;
+    }
+
+    const duplicate = existingProfiles.some(
+      (p) =>
+        p.name.trim().toLowerCase() === trimmed.toLowerCase() &&
+        (mode === 'create' || p.id !== editingProfile?.id)
+    );
+    if (duplicate) {
+      setNameError('Профіль із такою назвою вже існує для цієї гри');
+      return;
+    }
+
+    if (mode === 'create') {
+      if (sourceMode === 'import_game_folder' && !gameFolderFile) {
+        setSourceError(
+          'У папці гри зараз немає файлу для імпорту — оберіть інше джерело'
+        );
+        return;
+      }
+      if (sourceMode === 'upload_pc_file' && !uploadedFile) {
+        setSourceError('Оберіть файл збереження з комп’ютера');
+        return;
+      }
+    }
+
+    const trimmedNote = note.trim();
+
+    setIsSubmitting(true);
+    try {
+      await onSubmit({
+        name: trimmed,
+        note: trimmedNote || undefined,
+        sourceMode,
+        uploadedFile,
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const filePathPreview = buildProfileFilePreview(
+    game.storageRootDir,
+    game.slug,
+    name,
+    game.saveFileName
+  );
+
+  const sourceOptions: Array<{
+    id: ProfileSourceMode;
+    title: string;
+    description: string;
+    icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+    disabled?: boolean;
+  }> = [
+    {
+      id: 'import_game_folder',
+      title: 'Імпортувати поточний файл із папки гри',
+      description: gameFolderFile
+        ? `${gameFolderFile.fileName} • ${formatBytes(gameFolderFile.fileSizeBytes)} • SHA-256 ${shortHash(gameFolderFile.fileHash)}`
+        : 'У папці гри зараз немає активного файлу збереження',
+      icon: FolderDown,
+      disabled: !gameFolderFile,
+    },
+    {
+      id: 'upload_pc_file',
+      title: 'Завантажити файл із ПК',
+      description: uploadedFile
+        ? `${uploadedFile.fileName} • ${formatBytes(uploadedFile.fileSizeBytes)} • SHA-256 ${shortHash(uploadedFile.fileHash)}`
+        : 'Оберіть локальний файл сейву — хеш SHA-256 обчислиться автоматично',
+      icon: Upload,
+    },
+    {
+      id: 'empty_slot',
+      title: 'Порожній слот (нове проходження)',
+      description:
+        'Створити чистий профіль без початкового файлу для старту нової гри',
+      icon: Sparkles,
+    },
+  ];
+
+  return (
+    <div
+      className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="w-full max-w-[560px] max-h-[90vh] flex flex-col rounded-2xl bg-[#131720] border border-white/[0.1] shadow-[0_24px_64px_rgba(0,0,0,0.68)] overflow-hidden"
+      >
+        {/* Header */}
+        <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <FilePlus2
+              className="w-4 h-4 text-[#E5A93C] shrink-0"
+              aria-hidden="true"
+            />
+            <h2
+              id={titleId}
+              className="text-[17px] font-semibold text-slate-100 truncate"
+            >
+              {mode === 'rename'
+                ? 'Перейменувати профіль'
+                : `Новий сейв • ${game.name}`}
+            </h2>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Закрити вікно"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-[#8B94A6] hover:text-slate-100 hover:bg-white/[0.07] transition-colors shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form
+          onSubmit={handleSubmit}
+          className="flex-1 min-h-0 flex flex-col overflow-hidden"
+        >
+          <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-5">
+            {/* Profile Name */}
+            <div>
+              <label
+                htmlFor={nameId}
+                className="block text-[12.5px] font-medium text-slate-300 mb-1.5"
+              >
+                Назва профілю <span className="text-[#E5A93C]">*</span>
+              </label>
+              <input
+                ref={nameInputRef}
+                id={nameId}
+                type="text"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (nameError) setNameError(null);
+                }}
+                placeholder="Наприклад: Co-op з другом або Новий білд"
+                className={`w-full rounded-lg bg-[#0B0D12] border px-3.5 py-2.5 text-[13.5px] text-slate-100 placeholder:text-[#5B6475] focus:outline-none transition-colors ${
+                  nameError
+                    ? 'border-rose-500/70 focus:border-rose-400'
+                    : 'border-white/[0.09] focus:border-[#E5A93C]/70'
+                }`}
+              />
+              {nameError && (
+                <p className="mt-1.5 text-[12px] text-rose-400">{nameError}</p>
+              )}
+
+              {/* Live Subfolder File Preview */}
+              <div className="mt-2.5 px-3 py-2 rounded-lg bg-[#0B0D12]/70 border border-white/[0.05] text-[11.5px] text-[#8B94A6] flex flex-col gap-0.5">
+                <span>Шлях збереження профілю:</span>
+                <code
+                  data-testid="profile-path-preview"
+                  className="font-mono text-[#E5A93C]/90 break-all"
+                >
+                  {filePathPreview}
+                </code>
+              </div>
+            </div>
+
+            {/* Optional Profile Note */}
+            <div>
+              <label
+                htmlFor={noteId}
+                className="block text-[12.5px] font-medium text-slate-300 mb-1.5"
+              >
+                Нотатка (необов&apos;язково)
+              </label>
+              <input
+                id={noteId}
+                type="text"
+                maxLength={160}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Іритілл, з другом, 65 lvl"
+                className="w-full rounded-lg bg-[#0B0D12] border border-white/[0.09] focus:border-[#E5A93C]/70 px-3.5 py-2 text-[13px] text-slate-100 placeholder:text-[#5B6475] focus:outline-none transition-colors"
+              />
+            </div>
+
+            {/* Source Mode Cards (create mode only) */}
+            {mode === 'create' && (
+              <div>
+                <span className="block text-[12.5px] font-medium text-slate-300 mb-2">
+                  Джерело файлу
+                </span>
+
+                <div
+                  role="radiogroup"
+                  aria-label="Джерело файлу"
+                  className="flex flex-col gap-2.5"
+                >
+                  {sourceOptions.map((option) => {
+                    const Icon = option.icon;
+                    const isSelected = sourceMode === option.id;
+                    return (
+                      <div
+                        key={option.id}
+                        className={`rounded-xl border transition-all ${
+                          option.disabled
+                            ? 'bg-[#0F131B]/60 border-white/[0.05] opacity-55'
+                            : isSelected
+                              ? 'bg-[#E5A93C]/[0.09] border-[#E5A93C] shadow-[0_0_16px_rgba(229,169,60,0.1)]'
+                              : 'bg-[#181D27] border-white/[0.07] hover:border-white/[0.16]'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={isSelected}
+                          disabled={option.disabled}
+                          onClick={() => {
+                            setSourceMode(option.id);
+                            setSourceError(null);
+                          }}
+                          className="w-full text-left px-4 py-3 flex items-start gap-3 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] rounded-xl"
+                        >
+                          <div
+                            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                              isSelected
+                                ? 'bg-[#E5A93C]/20 text-[#E5A93C]'
+                                : 'bg-[#0B0D12] text-[#8B94A6]'
+                            }`}
+                          >
+                            <Icon className="w-4 h-4" aria-hidden={true} />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <span className="block text-[13.5px] font-semibold text-slate-100 leading-snug">
+                              {option.title}
+                            </span>
+                            <span className="mt-0.5 block text-[12px] text-[#8B94A6] leading-snug break-all">
+                              {option.description}
+                            </span>
+                          </div>
+                        </button>
+
+                        {option.id === 'upload_pc_file' && isSelected && (
+                          <div className="px-4 pb-3 pt-0.5 pl-[56px]">
+                            <input
+                              ref={fileInputRef}
+                              type="file"
+                              onChange={handleFileChange}
+                              data-testid="profile-pc-file-input"
+                              tabIndex={-1}
+                              aria-hidden="true"
+                              className="sr-only"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => fileInputRef.current?.click()}
+                              disabled={isHashing}
+                              className="px-3.5 py-1.5 rounded-lg bg-[#0B0D12] hover:bg-[#131720] border border-white/[0.1] text-[12px] font-medium text-slate-200 inline-flex items-center gap-2 transition-colors"
+                            >
+                              <Upload
+                                className="w-3.5 h-3.5 text-[#E5A93C]"
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {isHashing
+                                  ? 'Обчислення SHA-256...'
+                                  : uploadedFile
+                                    ? 'Обрати інший файл'
+                                    : 'Обрати файл із ПК'}
+                              </span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {sourceError && (
+                  <p className="mt-2 text-[12px] text-rose-400">{sourceError}</p>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Footer */}
+          <div className="px-6 py-4 border-t border-white/[0.08] bg-[#0F131B] flex items-center justify-end gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg bg-[#181D27] hover:bg-[#1F2633] border border-white/[0.08] text-[13px] font-medium text-slate-200 transition-colors"
+            >
+              Скасувати
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmitting || isHashing}
+              className="px-5 py-2 rounded-lg bg-gradient-to-b from-[#EAB34B] to-[#D4932A] hover:from-[#F0BC58] hover:to-[#DC9B32] disabled:opacity-60 text-[#141008] text-[13px] font-semibold transition-all"
+            >
+              {mode === 'rename' ? 'Зберегти' : 'Створити профіль'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};

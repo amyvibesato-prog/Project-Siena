@@ -1,0 +1,40 @@
+import type { CoverLookupBridge } from './covers';
+import type { DesktopDialogBridge } from './dialogs';
+
+export type UpdaterStatus =
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'not-available'
+  | 'downloading'
+  | 'downloaded'
+  | 'error'
+  | 'unsupported';
+
+export interface UpdaterState {
+  status: UpdaterStatus;
+  currentVersion: string;
+  availableVersion?: string;
+  progress?: number;
+  error?: string;
+}
+
+export interface UpdaterBridge {
+  getUpdaterState(): Promise<UpdaterState>;
+  checkForUpdates(): Promise<UpdaterState>;
+  downloadUpdate(): Promise<void>;
+  installUpdate(): Promise<void>;
+  onUpdaterStateChanged(listener: (state: UpdaterState) => void): () => void;
+}
+
+export interface SienaDesktopBridge {
+  updater?: UpdaterBridge;
+  covers?: CoverLookupBridge;
+  dialogs?: DesktopDialogBridge;
+}
+
+declare global {
+  interface Window {
+    sienaDesktop?: SienaDesktopBridge;
+  }
+}

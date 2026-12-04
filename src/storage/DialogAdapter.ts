@@ -1,0 +1,125 @@
+import type {
+  DesktopDialogBridge,
+  PickedFileResult,
+} from '../types/dialogs';
+import { splitFilePath } from '../utils/launchTarget';
+
+type ElectronFile = File & { path?: string };
+
+function openBrowserFilePicker(accept?: string): Promise<ElectronFile | null> {
+  if (typeof document === 'undefined') {
+    return Promise.resolve(null);
+  }
+
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    if (accept) {
+      input.accept = accept;
+    }
+    input.style.position = 'fixed';
+    input.style.left = '-9999px';
+    input.style.opacity = '0';
+
+    let settled = false;
+    const cleanup = () => {
+      input.removeEventListener('change', handleChange);
+      input.removeEventListener('cancel', handleCancel);
+      window.removeEventListener('focus', handleWindowFocus);
+      if (input.parentNode) {
+        input.parentNode.removeChild(input);
+      }
+    };
+
+    const finish = (file: ElectronFile | null) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(file);
+    };
+
+    const handleChange = () => {
+      const picked = (input.files?.[0] as ElectronFile | undefined) ?? null;
+      finish(picked);
+    };
+
+    const handleCancel = () => {
+      finish(null);
+    };
+
+    const handleWindowFocus = () => {
+      window.setTimeout(() => {
+        if (!settled) {
+          const picked = (input.files?.[0] as ElectronFile | undefined) ?? null;
+          finish(picked);
+        }
+      }, 300);
+    };
+
+    input.addEventListener('change', handleChange);
+    input.addEventListener('cancel', handleCancel);
+    window.addEventListener('focus', handleWindowFocus, { once: true });
+
+    document.body.appendChild(input);
+    input.click();
+  });
+}
+
+function getNativeDialogBridge(): DesktopDialogBridge | null {
+  if (typeof window !== 'undefined' && window.sienaDesktop?.dialogs) {
+    return window.sienaDesktop.dialogs;
+  }
+  return null;
+}
+
+export function createDialogAdapter(): DesktopDialogBridge {
+  return {
+    get isNative(): boolean {
+      const native = getNativeDialogBridge();
+      return native ? native.isNative : false;
+    },
+
+    async pickLaunchTarget(): Promise<string | null> {
+      const native = getNativeDialogBridge();
+      if (native) {
+        return native.pickLaunchTarget();
+      }
+      const file = await openBrowserFilePicker('.lnk,.exe,.url');
+      if (!file) {
+        return null;
+      }
+      return (file.path || file.name).trim() || null;
+    },
+
+    async pickSaveFile(): Promise<PickedFileResult | null> {
+      const native = getNativeDialogBridge();
+      if (native) {
+        return native.pickSaveFile();
+      }
+      const file = await openBrowserFilePicker();
+      if (!file) {
+        return null;
+      }
+      const fullPath = (file.path || file.name).trim();
+      if (!fullPath) {
+        return null;
+      }
+      const { dir, fileName } = splitFilePath(fullPath);
+      return {
+        fullPath,
+        dir,
+        fileName: fileName || file.name,
+      };
+    },
+
+    async pickFolder(initialPath?: string): Promise<string | null> {
+      const native = getNativeDialogBridge();
+      if (native) {
+        return native.pickFolder(initialPath);
+      }
+      return null;
+    },
+  };
+}
+
+export const dialogAdapter: DesktopDialogBridge = createDialogAdapter();

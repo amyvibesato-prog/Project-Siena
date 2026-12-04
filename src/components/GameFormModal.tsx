@@ -1,0 +1,970 @@
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import {
+  FileSearch,
+  FolderOpen,
+  ImagePlus,
+  Loader2,
+  Search,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
+import { coverLookupAdapter } from '../storage/CoverLookupAdapter';
+import { dialogAdapter } from '../storage/DialogAdapter';
+import type {
+  GameFormValues,
+  GameProject,
+  LibraryItemType,
+  ToastItem,
+} from '../types/bridge';
+import type { CoverCandidate } from '../types/covers';
+import { generateFallbackCover } from '../utils/defaultCovers';
+import { extractGameNameFromLaunchTarget } from '../utils/launchTarget';
+import { buildProfileStoragePreview } from '../utils/slug';
+import { type GameFormErrors, validateGameForm } from '../utils/syncStatus';
+
+export interface GameFormPrefillDraft {
+  launchTarget: string;
+  name: string;
+  saveBridgeEnabled: boolean;
+  autoLookupCover?: boolean;
+}
+
+interface GameFormModalProps {
+  isOpen: boolean;
+  mode: 'create' | 'edit';
+  itemType?: LibraryItemType;
+  initialGame: GameProject | null;
+  prefillDraft?: GameFormPrefillDraft | null;
+  defaultStorageRootDir?: string;
+  onClose: () => void;
+  onSubmit: (values: GameFormValues) => Promise<void>;
+  onRequestDelete?: () => void;
+  onToast?: (message: string, tone?: ToastItem['tone']) => void;
+}
+
+const DEFAULT_STORAGE_ROOT = 'D:\\Games\\ProjectSiena';
+const MAX_COVER_BYTES = 4 * 1024 * 1024;
+
+function buildInitialValues(
+  game: GameProject | null,
+  itemType: LibraryItemType,
+  defaultStorageRootDir: string,
+  prefillDraft?: GameFormPrefillDraft | null
+): GameFormValues {
+  if (!game) {
+    const isApp = itemType === 'app';
+    return {
+      name: prefillDraft?.name ?? '',
+      itemType,
+      coverDataUrl: null,
+      gameSaveDir: '',
+      saveFileName: '',
+      storageRootDir: defaultStorageRootDir || DEFAULT_STORAGE_ROOT,
+      launchTarget: prefillDraft?.launchTarget ?? '',
+      saveBridgeEnabled: isApp ? false : (prefillDraft?.saveBridgeEnabled ?? true),
+    };
+  }
+
+  const effectiveType: LibraryItemType = game.itemType === 'app' ? 'app' : 'game';
+  return {
+    name: game.name,
+    itemType: effectiveType,
+    coverDataUrl: game.coverDataUrl,
+    gameSaveDir: effectiveType === 'app' ? '' : game.gameSaveDir,
+    saveFileName: effectiveType === 'app' ? '' : game.saveFileName,
+    storageRootDir:
+      game.storageRootDir || defaultStorageRootDir || DEFAULT_STORAGE_ROOT,
+    launchTarget: game.launchTarget,
+    saveBridgeEnabled:
+      effectiveType === 'app' ? false : (game.saveBridgeEnabled ?? true),
+  };
+}
+
+export const GameFormModal: React.FC<GameFormModalProps> = ({
+  isOpen,
+  mode,
+  itemType = 'game',
+  initialGame,
+  prefillDraft = null,
+  defaultStorageRootDir = DEFAULT_STORAGE_ROOT,
+  onClose,
+  onSubmit,
+  onRequestDelete,
+  onToast,
+}) => {
+  const effectiveItemType: LibraryItemType =
+    mode === 'edit' && initialGame
+      ? initialGame.itemType === 'app'
+        ? 'app'
+        : 'game'
+      : itemType;
+  const isAppMode = effectiveItemType === 'app';
+
+  const [values, setValues] = useState<GameFormValues>(() =>
+    buildInitialValues(
+      mode === 'edit' ? initialGame : null,
+      effectiveItemType,
+      defaultStorageRootDir,
+      mode === 'create' ? prefillDraft : null
+    )
+  );
+  const [errors, setErrors] = useState<GameFormErrors>({});
+  const [coverError, setCoverError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDragOver, setIsDragOver] = useState(false);
+  const [coverCandidates, setCoverCandidates] = useState<CoverCandidate[]>([]);
+  const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(
+    null
+  );
+  const [isSearchingCovers, setIsSearchingCovers] = useState(false);
+  const [coverLookupEmpty, setCoverLookupEmpty] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const searchRequestSeqRef = useRef(0);
+  const titleId = useId();
+  const nameId = useId();
+  const saveDirId = useId();
+  const saveFileId = useId();
+  const storageRootId = useId();
+  const launchTargetId = useId();
+  const bridgeToggleId = useId();
+
+  const runCoverSearch = useCallback(async (query: string) => {
+    const cleanQuery = query.trim();
+    if (!cleanQuery) {
+      return;
+    }
+
+    const reqId = ++searchRequestSeqRef.current;
+    setIsSearchingCovers(true);
+    setCoverLookupEmpty(false);
+    setCoverError(null);
+    try {
+      const results = await coverLookupAdapter.searchCovers(cleanQuery);
+      if (reqId !== searchRequestSeqRef.current) return;
+      setCoverCandidates(results);
+      setCoverLookupEmpty(results.length === 0);
+    } catch {
+      if (reqId !== searchRequestSeqRef.current) return;
+      setCoverCandidates([]);
+      setCoverError('Не вдалося знайти обкладинки');
+    } finally {
+      if (reqId === searchRequestSeqRef.current) {
+        setIsSearchingCovers(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      const activeDraft = mode === 'create' ? prefillDraft : null;
+      setValues(
+        buildInitialValues(
+          mode === 'edit' ? initialGame : null,
+          effectiveItemType,
+          defaultStorageRootDir,
+          activeDraft
+        )
+      );
+      setErrors({});
+      setCoverError(null);
+      setIsSubmitting(false);
+      setIsDragOver(false);
+      setCoverCandidates([]);
+      setSelectedCandidateId(null);
+      setIsSearchingCovers(false);
+      setCoverLookupEmpty(false);
+
+      if (
+        !isAppMode &&
+        activeDraft?.autoLookupCover &&
+        activeDraft.name.trim()
+      ) {
+        void runCoverSearch(activeDraft.name);
+      }
+
+      setTimeout(() => {
+        nameInputRef.current?.focus();
+      }, 20);
+    }
+  }, [
+    isOpen,
+    mode,
+    effectiveItemType,
+    isAppMode,
+    initialGame,
+    prefillDraft,
+    defaultStorageRootDir,
+    runCoverSearch,
+  ]);
+
+  const updateField = useCallback(
+    <K extends keyof GameFormValues>(field: K, value: GameFormValues[K]) => {
+      setValues((prev) => ({ ...prev, [field]: value }));
+      setErrors((prev) => {
+        if (!prev[field]) return prev;
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    },
+    []
+  );
+
+  const loadImageFileAsCover = useCallback(
+    (file: File, source: 'upload' | 'paste' | 'drop') => {
+      if (!file.type.startsWith('image/')) {
+        setCoverError('Оберіть файл зображення (PNG, JPG, WebP)');
+        return;
+      }
+
+      if (file.size > MAX_COVER_BYTES) {
+        setCoverError('Розмір обкладинки не повинен перевищувати 4 МБ');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          setCoverError(null);
+          setSelectedCandidateId(null);
+          updateField('coverDataUrl', reader.result);
+          if (source === 'paste') {
+            onToast?.('Обкладинку вставлено з буфера', 'success');
+          }
+        }
+      };
+      reader.onerror = () => {
+        setCoverError('Не вдалося прочитати вибране зображення');
+      };
+      reader.readAsDataURL(file);
+    },
+    [onToast, updateField]
+  );
+
+  // Support Ctrl+V clipboard image paste while modal is open
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handlePaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+
+      for (let i = 0; i < items.length; i += 1) {
+        const item = items[i];
+        if (item.type.startsWith('image/')) {
+          const imageFile = item.getAsFile();
+          if (imageFile) {
+            e.preventDefault();
+            loadImageFileAsCover(imageFile, 'paste');
+            return;
+          }
+        }
+      }
+    };
+
+    window.addEventListener('paste', handlePaste);
+    return () => window.removeEventListener('paste', handlePaste);
+  }, [isOpen, loadImageFileAsCover]);
+
+
+
+  if (!isOpen) {
+    return null;
+  }
+
+  const handleCoverUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      return;
+    }
+    loadImageFileAsCover(file, 'upload');
+    e.target.value = '';
+  };
+
+  const handleCoverDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragOver(false);
+
+    const droppedFile = Array.from(e.dataTransfer.files).find((f) =>
+      f.type.startsWith('image/')
+    );
+    if (!droppedFile) {
+      if (e.dataTransfer.files.length > 0) {
+        setCoverError('Перетягніть файл зображення (PNG, JPG, WebP)');
+      }
+      return;
+    }
+    loadImageFileAsCover(droppedFile, 'drop');
+  };
+
+  const handleSelectCandidate = async (candidate: CoverCandidate) => {
+    setSelectedCandidateId(candidate.id);
+    setCoverError(null);
+    try {
+      const dataUrl = await coverLookupAdapter.resolveCoverDataUrl(candidate);
+      if (dataUrl) {
+        updateField('coverDataUrl', dataUrl);
+      } else {
+        setCoverError('Не вдалося завантажити вибрану обкладинку');
+      }
+    } catch {
+      setCoverError('Не вдалося завантажити вибрану обкладинку');
+    }
+  };
+
+  const handleLaunchTargetChange = (nextLaunchTarget: string) => {
+    const wasNameEmpty = values.name.trim().length === 0;
+    const extracted = wasNameEmpty
+      ? extractGameNameFromLaunchTarget(nextLaunchTarget)
+      : null;
+
+    setValues((prev) => ({
+      ...prev,
+      launchTarget: nextLaunchTarget,
+      name:
+        prev.name.trim().length === 0 && extracted ? extracted : prev.name,
+    }));
+
+    setErrors((prev) => {
+      if (!prev.launchTarget && !(extracted && prev.name)) return prev;
+      const next = { ...prev };
+      delete next.launchTarget;
+      if (extracted) {
+        delete next.name;
+      }
+      return next;
+    });
+
+    if (!isAppMode && extracted && !values.coverDataUrl) {
+      void runCoverSearch(extracted);
+    }
+  };
+
+  const handleToggleSaveBridge = () => {
+    const nextEnabled = !values.saveBridgeEnabled;
+    setValues((prev) => ({ ...prev, saveBridgeEnabled: nextEnabled }));
+    if (!nextEnabled) {
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next.gameSaveDir;
+        delete next.saveFileName;
+        delete next.storageRootDir;
+        return next;
+      });
+    }
+  };
+
+  const handleBrowseLaunchTarget = async () => {
+    const pickedPath = await dialogAdapter.pickLaunchTarget();
+    if (!pickedPath) {
+      return;
+    }
+    handleLaunchTargetChange(pickedPath);
+  };
+
+  const handlePickSaveFile = async () => {
+    const picked = await dialogAdapter.pickSaveFile();
+    if (!picked) {
+      return;
+    }
+
+    setValues((prev) => ({
+      ...prev,
+      gameSaveDir: picked.dir ? picked.dir : prev.gameSaveDir,
+      saveFileName: picked.fileName || prev.saveFileName,
+    }));
+
+    setErrors((prev) => {
+      const next = { ...prev };
+      if (picked.dir) {
+        delete next.gameSaveDir;
+      }
+      if (picked.fileName) {
+        delete next.saveFileName;
+      }
+      return next;
+    });
+
+    if (picked.dir && picked.fileName) {
+      onToast?.('Папку та файл сейву заповнено автоматично', 'success');
+    } else if (picked.fileName && !dialogAdapter.isNative) {
+      onToast?.(
+        `Обрано файл ${picked.fileName}. Повний шлях папки автоматично підставляється у Windows-версії (.exe)`,
+        'info'
+      );
+    }
+  };
+
+  const handleBrowseStorageRoot = async () => {
+    const pickedFolder = await dialogAdapter.pickFolder(values.storageRootDir);
+    if (pickedFolder) {
+      updateField('storageRootDir', pickedFolder);
+      return;
+    }
+    if (!dialogAdapter.isNative) {
+      onToast?.(
+        'Нативний вибір папки доступний у Windows-версії (.exe)',
+        'info'
+      );
+    }
+  };
+
+  const handleRemoveCover = () => {
+    setCoverError(null);
+    setSelectedCandidateId(null);
+    updateField('coverDataUrl', null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const validationErrors = validateGameForm(values);
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const bridgeOn = !isAppMode && values.saveBridgeEnabled;
+      await onSubmit({
+        name: values.name.trim(),
+        itemType: effectiveItemType,
+        coverDataUrl: values.coverDataUrl,
+        gameSaveDir: bridgeOn ? values.gameSaveDir.trim() : '',
+        saveFileName: bridgeOn ? values.saveFileName.trim() : '',
+        storageRootDir: bridgeOn
+          ? values.storageRootDir.trim()
+          : values.storageRootDir.trim() || defaultStorageRootDir,
+        launchTarget: values.launchTarget.trim(),
+        saveBridgeEnabled: bridgeOn,
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const previewCoverSrc =
+    values.coverDataUrl ?? generateFallbackCover(values.name, effectiveItemType);
+  const subfolderPreview = buildProfileStoragePreview(
+    values.storageRootDir,
+    values.name
+  );
+  const canSearchCovers =
+    !isAppMode && values.name.trim().length > 0 && !isSearchingCovers;
+
+  return (
+    <div
+      className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="w-full max-w-[760px] max-h-[90vh] flex flex-col rounded-2xl bg-[#131720] border border-white/[0.1] shadow-[0_24px_64px_rgba(0,0,0,0.65)] overflow-hidden"
+      >
+        {/* Header */}
+        <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between shrink-0">
+          <h2 id={titleId} className="text-[17px] font-semibold text-slate-100">
+            {mode === 'edit'
+              ? isAppMode
+                ? 'Налаштування програми'
+                : 'Налаштування гри'
+              : isAppMode
+                ? 'Додати програму'
+                : 'Додати гру'}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Закрити вікно"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-[#8B94A6] hover:text-slate-100 hover:bg-white/[0.07] transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Form Body */}
+        <form
+          onSubmit={handleSubmit}
+          className="flex-1 min-h-0 flex flex-col overflow-hidden"
+        >
+          <div className="flex-1 overflow-y-auto p-6">
+            <div className="grid grid-cols-1 md:grid-cols-[192px_1fr] gap-6">
+              {/* Left Column: 2:3 Cover Preview (Drag & Drop + Ctrl+V + Lookup) */}
+              <div className="flex flex-col gap-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[12.5px] font-medium text-slate-300">
+                    Обкладинка
+                  </span>
+                  <span className="text-[11px] text-[#8B94A6]">
+                    Ctrl+V / Drop
+                  </span>
+                </div>
+
+                <div
+                  data-testid="cover-drop-zone"
+                  onDragEnter={(e) => {
+                    e.preventDefault();
+                    setIsDragOver(true);
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (!isDragOver) setIsDragOver(true);
+                  }}
+                  onDragLeave={(e) => {
+                    if (
+                      e.currentTarget.contains(e.relatedTarget as Node | null)
+                    ) {
+                      return;
+                    }
+                    setIsDragOver(false);
+                  }}
+                  onDrop={handleCoverDrop}
+                  className={`relative w-full max-w-[192px] aspect-[2/3] rounded-xl overflow-hidden bg-[#0B0D12] transition-all ${
+                    isDragOver
+                      ? 'border-2 border-dashed border-[#E5A93C] shadow-[0_0_20px_rgba(229,169,60,0.22)]'
+                      : 'border border-white/[0.1]'
+                  }`}
+                >
+                  <img
+                    src={previewCoverSrc}
+                    alt={values.name || 'Попередній перегляд обкладинки'}
+                    className={`w-full h-full object-cover transition-opacity ${
+                      isDragOver ? 'opacity-35' : 'opacity-100'
+                    }`}
+                  />
+
+                  {isDragOver && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-[#0B0D12]/60 text-center px-3 pointer-events-none">
+                      <Upload
+                        className="w-5 h-5 text-[#E5A93C]"
+                        aria-hidden="true"
+                      />
+                      <span className="text-[12px] font-medium text-[#F3C264]">
+                        Відпустіть зображення
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleCoverUpload}
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  className="sr-only"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full px-3 py-2 rounded-lg bg-[#181D27] hover:bg-[#1F2633] border border-white/[0.08] text-[12px] font-medium text-slate-200 inline-flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <ImagePlus
+                    className="w-3.5 h-3.5 text-[#E5A93C] shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>Завантажити файл</span>
+                </button>
+
+                {!isAppMode && (
+                  <button
+                    type="button"
+                    disabled={!canSearchCovers}
+                    onClick={() => void runCoverSearch(values.name)}
+                    className="w-full px-3 py-2 rounded-lg bg-[#E5A93C]/[0.1] hover:bg-[#E5A93C]/[0.18] disabled:opacity-45 disabled:cursor-not-allowed border border-[#E5A93C]/35 text-[12px] font-medium text-[#F3C264] inline-flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    {isSearchingCovers ? (
+                      <Loader2
+                        className="w-3.5 h-3.5 animate-spin shrink-0"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Search
+                        className="w-3.5 h-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>
+                      {isSearchingCovers ? 'Пошук...' : 'Знайти обкладинку'}
+                    </span>
+                  </button>
+                )}
+
+                {values.coverDataUrl && (
+                  <button
+                    type="button"
+                    onClick={handleRemoveCover}
+                    className="w-full px-3 py-1 rounded-lg bg-transparent hover:bg-white/[0.05] text-[11.5px] text-[#8B94A6] hover:text-slate-200 transition-colors"
+                  >
+                    Прибрати обкладинку
+                  </button>
+                )}
+
+                {/* Horizontal Cover Candidates Strip (games only) */}
+                {!isAppMode && coverCandidates.length > 0 && (
+                  <div
+                    data-testid="cover-candidates-strip"
+                    className="pt-1 flex flex-col gap-1.5"
+                  >
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {coverCandidates.map((candidate) => {
+                        const isPicked = selectedCandidateId === candidate.id;
+                        return (
+                          <button
+                            key={candidate.id}
+                            type="button"
+                            onClick={() => void handleSelectCandidate(candidate)}
+                            title={candidate.title}
+                            aria-label={`Обрати обкладинку ${candidate.title}`}
+                            className={`relative aspect-[2/3] rounded-lg overflow-hidden bg-[#0B0D12] border transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                              isPicked
+                                ? 'border-[#E5A93C] ring-1 ring-[#E5A93C]/60 scale-[1.02]'
+                                : 'border-white/[0.1] hover:border-[#E5A93C]/60'
+                            }`}
+                          >
+                            <img
+                              src={candidate.thumbnailDataUrl}
+                              alt={candidate.title}
+                              className="w-full h-full object-cover"
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {!coverLookupAdapter.isNative && (
+                      <p className="text-[10.5px] text-[#8B94A6] leading-snug">
+                        У .exe версії обкладинки автоматично підтягуються зі Steam
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {!isAppMode && coverLookupEmpty && (
+                  <p className="text-[11.5px] text-[#8B94A6] leading-snug">
+                    Обкладинок за цією назвою не знайдено
+                  </p>
+                )}
+
+                {coverError && (
+                  <p className="text-[11.5px] text-rose-400 leading-snug">
+                    {coverError}
+                  </p>
+                )}
+              </div>
+
+              {/* Right Column: Game Metadata, Mode Switch & Conditional Bridge Fields */}
+              <div className="flex flex-col gap-4">
+                <div>
+                  <label
+                    htmlFor={nameId}
+                    className="block text-[12.5px] font-medium text-slate-300 mb-1.5"
+                  >
+                    {isAppMode ? 'Назва програми' : 'Назва гри'}{' '}
+                    <span className="text-[#E5A93C]">*</span>
+                  </label>
+                  <input
+                    ref={nameInputRef}
+                    id={nameId}
+                    type="text"
+                    value={values.name}
+                    onChange={(e) => updateField('name', e.target.value)}
+                    placeholder={
+                      isAppMode
+                        ? 'Наприклад: OBS Studio'
+                        : 'Наприклад: Dark Souls III'
+                    }
+                    className={`w-full rounded-lg bg-[#0B0D12] border px-3 py-2 text-[13.5px] text-slate-100 placeholder:text-[#5B6475] focus:outline-none transition-colors ${
+                      errors.name
+                        ? 'border-rose-500/70 focus:border-rose-400'
+                        : 'border-white/[0.09] focus:border-[#E5A93C]/70'
+                    }`}
+                  />
+                  {errors.name && (
+                    <p className="mt-1 text-[12px] text-rose-400">
+                      {errors.name}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor={launchTargetId}
+                    className="block text-[12.5px] font-medium text-slate-300 mb-1.5"
+                  >
+                    {isAppMode
+                      ? 'Запуск програми (.exe або .lnk)'
+                      : 'Запуск гри (.exe, .lnk або steam://)'}{' '}
+                    <span className="text-[#E5A93C]">*</span>
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id={launchTargetId}
+                      type="text"
+                      value={values.launchTarget}
+                      onChange={(e) => handleLaunchTargetChange(e.target.value)}
+                      placeholder={
+                        isAppMode
+                          ? 'C:\\Program Files\\obs-studio\\bin\\64bit\\obs64.exe'
+                          : 'D:\\Games\\Dark Souls III - Shortcut.lnk або steam://rungameid/374320'
+                      }
+                      className={`flex-1 min-w-0 rounded-lg bg-[#0B0D12] border px-3 py-2 text-[13px] font-mono text-slate-100 placeholder:text-[#5B6475] focus:outline-none transition-colors ${
+                        errors.launchTarget
+                          ? 'border-rose-500/70 focus:border-rose-400'
+                          : 'border-white/[0.09] focus:border-[#E5A93C]/70'
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      data-testid="browse-launch-target-btn"
+                      onClick={() => void handleBrowseLaunchTarget()}
+                      className="px-3 py-2 rounded-lg bg-[#181D27] hover:bg-[#1F2633] border border-white/[0.08] text-[12.5px] font-medium text-slate-200 inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C]"
+                    >
+                      <FolderOpen
+                        className="w-3.5 h-3.5 text-[#E5A93C] shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>Огляд</span>
+                    </button>
+                  </div>
+                  {errors.launchTarget && (
+                    <p className="mt-1 text-[12px] text-rose-400">
+                      {errors.launchTarget}
+                    </p>
+                  )}
+                </div>
+
+                {/* Custom Toggle Switch: Керувати сейвами (міст) — Games only */}
+                {!isAppMode && (
+                  <div className="rounded-xl bg-[#0B0D12]/80 border border-white/[0.07] px-4 py-3 flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <label
+                        htmlFor={bridgeToggleId}
+                        className="block text-[13px] font-semibold text-slate-100 cursor-pointer"
+                      >
+                        Керувати сейвами (міст)
+                      </label>
+                      <p className="mt-0.5 text-[11.5px] text-[#8B94A6] leading-snug">
+                        Вимкніть, щоб використовувати гру просто як ярлик у
+                        бібліотеці без підміни сейвів і бекапів
+                      </p>
+                    </div>
+
+                    <button
+                      id={bridgeToggleId}
+                      type="button"
+                      role="switch"
+                      aria-checked={values.saveBridgeEnabled}
+                      onClick={handleToggleSaveBridge}
+                      className={`relative mt-0.5 w-11 h-6 rounded-full transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5A93C] ${
+                        values.saveBridgeEnabled
+                          ? 'bg-[#E5A93C]'
+                          : 'bg-[#1F2633] border border-white/[0.12]'
+                      }`}
+                    >
+                      <span
+                        className={`block w-4 h-4 rounded-full transition-transform duration-150 ${
+                          values.saveBridgeEnabled
+                            ? 'translate-x-6 bg-[#141008]'
+                            : 'translate-x-1 bg-slate-400'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                )}
+
+                {/* Save Bridge Configuration Fields (hidden for apps and launcher-only mode) */}
+                {!isAppMode && values.saveBridgeEnabled && (
+                  <div className="flex flex-col gap-4">
+                    <div className="flex items-center justify-between gap-3 rounded-xl bg-[#181D27]/75 border border-white/[0.07] px-3.5 py-2.5">
+                      <span className="text-[12px] text-[#9AA3B5] leading-snug">
+                        Оберіть існуючий файл сейву, щоб заповнити папку й назву за 1 клік
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="pick-save-file-btn"
+                        onClick={() => void handlePickSaveFile()}
+                        className="px-3 py-1.5 rounded-lg bg-[#E5A93C]/[0.12] hover:bg-[#E5A93C]/[0.2] border border-[#E5A93C]/40 text-[12px] font-medium text-[#F3C264] inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C]"
+                      >
+                        <FileSearch
+                          className="w-3.5 h-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>Вибрати файл сейву</span>
+                      </button>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor={saveDirId}
+                        className="block text-[12.5px] font-medium text-slate-300 mb-1.5"
+                      >
+                        Папка сейвів гри <span className="text-[#E5A93C]">*</span>
+                      </label>
+                      <input
+                        id={saveDirId}
+                        type="text"
+                        value={values.gameSaveDir}
+                        onChange={(e) =>
+                          updateField('gameSaveDir', e.target.value)
+                        }
+                        placeholder="C:\Users\User\AppData\Roaming\DarkSoulsIII\0110000100000001"
+                        className={`w-full rounded-lg bg-[#0B0D12] border px-3 py-2 text-[13px] font-mono text-slate-100 placeholder:text-[#5B6475] focus:outline-none transition-colors ${
+                          errors.gameSaveDir
+                            ? 'border-rose-500/70 focus:border-rose-400'
+                            : 'border-white/[0.09] focus:border-[#E5A93C]/70'
+                        }`}
+                      />
+                      {errors.gameSaveDir && (
+                        <p className="mt-1 text-[12px] text-rose-400">
+                          {errors.gameSaveDir}
+                        </p>
+                      )}
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor={saveFileId}
+                        className="block text-[12.5px] font-medium text-slate-300 mb-1.5"
+                      >
+                        Назва файлу сейву{' '}
+                        <span className="text-[#E5A93C]">*</span>
+                      </label>
+                      <input
+                        id={saveFileId}
+                        type="text"
+                        value={values.saveFileName}
+                        onChange={(e) =>
+                          updateField('saveFileName', e.target.value)
+                        }
+                        placeholder="DS30000.co2"
+                        className={`w-full rounded-lg bg-[#0B0D12] border px-3 py-2 text-[13px] font-mono text-slate-100 placeholder:text-[#5B6475] focus:outline-none transition-colors ${
+                          errors.saveFileName
+                            ? 'border-rose-500/70 focus:border-rose-400'
+                            : 'border-white/[0.09] focus:border-[#E5A93C]/70'
+                        }`}
+                      />
+                      {errors.saveFileName && (
+                        <p className="mt-1 text-[12px] text-rose-400">
+                          {errors.saveFileName}
+                        </p>
+                      )}
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor={storageRootId}
+                        className="block text-[12.5px] font-medium text-slate-300 mb-1.5"
+                      >
+                        Базова папка-сховище{' '}
+                        <span className="text-[#E5A93C]">*</span>
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          id={storageRootId}
+                          type="text"
+                          value={values.storageRootDir}
+                          onChange={(e) =>
+                            updateField('storageRootDir', e.target.value)
+                          }
+                          placeholder="D:\Games\ProjectSiena"
+                          className={`flex-1 min-w-0 rounded-lg bg-[#0B0D12] border px-3 py-2 text-[13px] font-mono text-slate-100 placeholder:text-[#5B6475] focus:outline-none transition-colors ${
+                            errors.storageRootDir
+                              ? 'border-rose-500/70 focus:border-rose-400'
+                              : 'border-white/[0.09] focus:border-[#E5A93C]/70'
+                          }`}
+                        />
+                        <button
+                          type="button"
+                          data-testid="browse-storage-root-btn"
+                          onClick={() => void handleBrowseStorageRoot()}
+                          title="Огляд папки"
+                          aria-label="Обрати базову папку-сховище"
+                          className="px-3 py-2 rounded-lg bg-[#181D27] hover:bg-[#1F2633] border border-white/[0.08] text-[12.5px] font-medium text-slate-200 inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C]"
+                        >
+                          <FolderOpen
+                            className="w-3.5 h-3.5 text-[#E5A93C] shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>Огляд</span>
+                        </button>
+                      </div>
+                      {errors.storageRootDir && (
+                        <p className="mt-1 text-[12px] text-rose-400">
+                          {errors.storageRootDir}
+                        </p>
+                      )}
+
+                      {/* Live Subfolder Path Preview */}
+                      <div className="mt-2 px-3 py-2 rounded-lg bg-[#0B0D12]/70 border border-white/[0.05] text-[11.5px] text-[#8B94A6] flex flex-col gap-0.5">
+                        <span>Підпапка профілів гри:</span>
+                        <code
+                          data-testid="storage-preview-path"
+                          className="font-mono text-[#E5A93C]/90 break-all"
+                        >
+                          {subfolderPreview}
+                        </code>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Footer */}
+          <div className="px-6 py-4 border-t border-white/[0.08] bg-[#0F131B] flex items-center justify-between gap-3 shrink-0">
+            <div>
+              {mode === 'edit' && onRequestDelete && (
+                <button
+                  type="button"
+                  onClick={onRequestDelete}
+                  className="px-3.5 py-2 rounded-lg border border-rose-500/25 bg-rose-500/[0.08] hover:bg-rose-500/[0.16] text-rose-300 text-[13px] font-medium inline-flex items-center gap-2 transition-colors"
+                >
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{isAppMode ? 'Видалити програму' : 'Видалити гру'}</span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-lg bg-[#181D27] hover:bg-[#1F2633] border border-white/[0.08] text-[13px] font-medium text-slate-200 transition-colors"
+              >
+                Скасувати
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="px-5 py-2 rounded-lg bg-gradient-to-b from-[#EAB34B] to-[#D4932A] hover:from-[#F0BC58] hover:to-[#DC9B32] disabled:opacity-60 text-[#141008] text-[13px] font-semibold transition-all"
+              >
+                {mode === 'edit'
+                  ? 'Зберегти зміни'
+                  : isAppMode
+                    ? 'Зберегти програму'
+                    : 'Зберегти гру'}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};

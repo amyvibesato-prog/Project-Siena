@@ -1,0 +1,6 @@
+{
+  "name": "Project Siena",
+  "description": "Офлайн-лаунчер і міст профілів збережень для ігор з одним слотом сейву.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
