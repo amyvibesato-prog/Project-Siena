@@ -19,6 +19,7 @@ const baseGame: GameProject = {
   storageRootDir: 'D:\\Games\\ProjectSiena',
   launchTarget: 'steam://rungameid/374320',
   saveBridgeEnabled: true,
+  saveMode: 'file',
   activeProfileId: 'prof-1',
   lastLaunchAt: null,
   lastSyncedMtime: 1000,
@@ -83,6 +84,7 @@ test('validateGameForm catches missing fields and invalid save file names', () =
     storageRootDir: '',
     launchTarget: '',
     saveBridgeEnabled: true,
+    saveMode: 'file',
   });
   assert.ok(emptyErrors.name);
   assert.ok(emptyErrors.gameSaveDir);
@@ -99,6 +101,7 @@ test('validateGameForm catches missing fields and invalid save file names', () =
     storageRootDir: 'D:\\Bridge',
     launchTarget: 'game.exe',
     saveBridgeEnabled: true,
+    saveMode: 'file',
   });
   assert.ok(slashError.saveFileName);
 
@@ -111,8 +114,39 @@ test('validateGameForm catches missing fields and invalid save file names', () =
     storageRootDir: 'D:\\Bridge',
     launchTarget: 'steam://rungameid/374320',
     saveBridgeEnabled: true,
+    saveMode: 'file',
   });
   assert.deepEqual(valid, {});
+
+  // Folder mode passes cleanly without saveFileName, while still requiring gameSaveDir, storageRootDir & launchTarget
+  const folderValid = validateGameForm({
+    name: 'Skyrim Special Edition',
+    itemType: 'game',
+    coverDataUrl: null,
+    gameSaveDir: 'C:\\Users\\User\\Documents\\My Games\\Skyrim Special Edition\\Saves',
+    saveFileName: '',
+    storageRootDir: 'D:\\Games\\ProjectSiena',
+    launchTarget: 'steam://rungameid/489830',
+    saveBridgeEnabled: true,
+    saveMode: 'folder',
+  });
+  assert.deepEqual(folderValid, {});
+
+  const folderMissingDir = validateGameForm({
+    name: 'Skyrim Special Edition',
+    itemType: 'game',
+    coverDataUrl: null,
+    gameSaveDir: '',
+    saveFileName: '',
+    storageRootDir: '',
+    launchTarget: '',
+    saveBridgeEnabled: true,
+    saveMode: 'folder',
+  });
+  assert.ok(folderMissingDir.gameSaveDir);
+  assert.ok(folderMissingDir.storageRootDir);
+  assert.ok(folderMissingDir.launchTarget);
+  assert.equal(folderMissingDir.saveFileName, undefined);
 
   // Launcher-only mode requires only name & launchTarget
   const launcherValid = validateGameForm({
@@ -124,6 +158,7 @@ test('validateGameForm catches missing fields and invalid save file names', () =
     storageRootDir: '',
     launchTarget: 'D:\\Games\\Hollow Knight.lnk',
     saveBridgeEnabled: false,
+    saveMode: 'file',
   });
   assert.deepEqual(launcherValid, {});
 
@@ -136,6 +171,7 @@ test('validateGameForm catches missing fields and invalid save file names', () =
     storageRootDir: '',
     launchTarget: '',
     saveBridgeEnabled: false,
+    saveMode: 'file',
   });
   assert.ok(launcherMissing.name);
   assert.ok(launcherMissing.launchTarget);
@@ -153,6 +189,7 @@ test('validateGameForm catches missing fields and invalid save file names', () =
     storageRootDir: '',
     launchTarget: 'C:\\Program Files\\obs-studio\\bin\\64bit\\obs64.exe',
     saveBridgeEnabled: true, // even if mistakenly true, app mode ignores save fields
+    saveMode: 'folder',
   });
   assert.deepEqual(appValid, {});
 
@@ -165,6 +202,7 @@ test('validateGameForm catches missing fields and invalid save file names', () =
     storageRootDir: '',
     launchTarget: '',
     saveBridgeEnabled: false,
+    saveMode: 'file',
   });
   assert.match(appMissing.name ?? '', /програми/);
   assert.ok(appMissing.launchTarget);

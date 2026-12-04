@@ -11,9 +11,12 @@ import type {
 import {
   analyzeGameFolderState,
   buildProfileFilePreview,
+  computeFolderManifestHash,
   executeManualSyncBack,
   executeSwapAndLaunch,
+  FOLDER_MODE_LABEL,
   formatBridgeError,
+  formatFileCount,
   selectBackupsToPrune,
 } from './bridgeEngine';
 
@@ -28,6 +31,7 @@ const sampleGame: GameProject = {
   storageRootDir: 'D:\\Games\\ProjectSiena',
   launchTarget: 'steam://rungameid/374320',
   saveBridgeEnabled: true,
+  saveMode: 'file',
   activeProfileId: 'prof-1',
   lastLaunchAt: '2026-12-04T10:00:00.000Z',
   lastSyncedMtime: 1_700_000_000_000,
@@ -157,6 +161,16 @@ test('buildProfileFilePreview builds Windows profile file path with Cyrillic tra
     ),
     'E:\\SienaVault\\dark-souls-iii\\profiles\\novyy-bild\\DS30000.co2'
   );
+  assert.equal(
+    buildProfileFilePreview(
+      'D:\\Games\\ProjectSiena',
+      'skyrim-se',
+      'Норд-воїн',
+      '',
+      'folder'
+    ),
+    'D:\\Games\\ProjectSiena\\skyrim-se\\profiles\\nord-voyin\\*'
+  );
 });
 
 test('executeSwapAndLaunch runs automatic sync-back, backup rotation, swap, and logs', async () => {
@@ -187,6 +201,7 @@ test('executeSwapAndLaunch runs automatic sync-back, backup rotation, swap, and 
     defaultStorageRootDir: 'D:\\Games\\ProjectSiena',
     maxBackupsPerGame: 3,
     librarySort: 'recent',
+    startupView: 'hub',
     devModeEnabled: false,
   };
 
@@ -233,6 +248,7 @@ test('executeSwapAndLaunch pauses on unknown_conflict and resolves all 3 actions
     defaultStorageRootDir: 'D:\\Games\\ProjectSiena',
     maxBackupsPerGame: 5,
     librarySort: 'recent',
+    startupView: 'hub',
     devModeEnabled: false,
   };
 
@@ -341,6 +357,7 @@ test('restoreBackup creates rotated pre_restore safety backup, updates folder an
     defaultStorageRootDir: 'D:\\Games\\ProjectSiena',
     maxBackupsPerGame: 3,
     librarySort: 'recent',
+    startupView: 'hub',
     devModeEnabled: false,
   });
   await adapter.saveGame(sampleGame);
@@ -668,5 +685,178 @@ test('seedDemoProjects and clearDemoProjects remove only demo projects while pre
     (await adapter.listLogs()).map((l) => l.id),
     ['log-user-hk']
   );
+});
+
+test('computeFolderManifestHash is order-independent and sensitive to file changes', async () => {
+  const entryA = { name: 'autosave1.ess', size: 120_000, hash: 'aaa111' };
+  const entryB = { name: 'quicksave0.ess', size: 145_000, hash: 'bbb222' };
+  const entryC = { name: 'save003.ess', size: 180_000, hash: 'ccc333' };
+
+  const hashOrder1 = await computeFolderManifestHash([entryA, entryB, entryC]);
+  const hashOrder2 = await computeFolderManifestHash([entryC, entryA, entryB]);
+  assert.equal(hashOrder1, hashOrder2);
+  assert.equal(hashOrder1.length, 64);
+
+  const hashChangedContent = await computeFolderManifestHash([
+    entryA,
+    { ...entryB, hash: 'bbb999' },
+    entryC,
+  ]);
+  assert.notEqual(hashOrder1, hashChangedContent);
+
+  const hashChangedSize = await computeFolderManifestHash([
+    entryA,
+    { ...entryB, size: 145_001 },
+    entryC,
+  ]);
+  assert.notEqual(hashOrder1, hashChangedSize);
+
+  const hashChangedName = await computeFolderManifestHash([
+    entryA,
+    { ...entryB, name: 'quicksave1.ess' },
+    entryC,
+  ]);
+  assert.notEqual(hashOrder1, hashChangedName);
+
+  assert.equal(formatFileCount(0), '0 файлів');
+  assert.equal(formatFileCount(1), '1 файл');
+  assert.equal(formatFileCount(2), '2 файли');
+  assert.equal(formatFileCount(4), '4 файли');
+  assert.equal(formatFileCount(5), '5 файлів');
+  assert.equal(formatFileCount(11), '11 файлів');
+  assert.equal(formatFileCount(21), '21 файл');
+});
+
+test('folder-mode analyzeGameFolderState, swap, backup, and restore preserve fileCount end-to-end', async () => {
+  const folderGame: GameProject = {
+    ...sampleGame,
+    id: 'game-skyrim',
+    slug: 'skyrim-special-edition',
+    name: 'Skyrim Special Edition',
+    gameSaveDir: 'C:\\Users\\User\\Documents\\My Games\\Skyrim Special Edition\\Saves',
+    saveFileName: '',
+    saveMode: 'folder',
+    activeProfileId: 'prof-sky-1',
+    lastLaunchAt: '2026-12-04T10:00:00.000Z',
+    lastSyncedMtime: 1_700_000_000_000,
+    lastSyncedHash: 'folderhash1111111111111111111111',
+  };
+
+  const skyProfile1: SaveProfile = {
+    id: 'prof-sky-1',
+    gameId: folderGame.id,
+    slug: 'nord-warrior',
+    name: 'Норд-воїн',
+    updatedAt: '2026-12-04T10:00:00.000Z',
+    lastLaunchAt: '2026-12-04T10:00:00.000Z',
+    fileSizeBytes: 12_500_000,
+    fileHash: 'folderhash1111111111111111111111',
+    mtime: 1_700_000_000_000,
+    fileCount: 3,
+  };
+
+  const skyProfile2: SaveProfile = {
+    id: 'prof-sky-2',
+    gameId: folderGame.id,
+    slug: 'mage-run',
+    name: 'Маг Колегії',
+    updatedAt: '2026-12-03T10:00:00.000Z',
+    lastLaunchAt: null,
+    fileSizeBytes: 8_200_000,
+    fileHash: 'folderhash2222222222222222222222',
+    mtime: 1_699_500_000_000,
+    fileCount: 2,
+  };
+
+  const syncedFolder: VirtualSaveFile = {
+    fileName: FOLDER_MODE_LABEL,
+    mtime: 1_700_000_000_000,
+    fileHash: skyProfile1.fileHash!,
+    fileSizeBytes: skyProfile1.fileSizeBytes,
+    fileCount: 3,
+    isExternalUnknown: false,
+  };
+
+  // Folder-mode analyzeGameFolderState checks
+  assert.equal(
+    analyzeGameFolderState(folderGame, [skyProfile1, skyProfile2], syncedFolder),
+    'synced'
+  );
+  assert.equal(
+    analyzeGameFolderState(folderGame, [skyProfile1, skyProfile2], {
+      ...syncedFolder,
+      mtime: 1_700_001_000_000,
+      fileHash: 'folderhash3333333333333333333333',
+      fileCount: 4,
+    }),
+    'modified_by_game'
+  );
+  assert.equal(
+    analyzeGameFolderState(folderGame, [skyProfile1, skyProfile2], {
+      ...syncedFolder,
+      fileHash: 'foreignfolderhash444444444444444',
+      fileCount: 5,
+      isExternalUnknown: true,
+    }),
+    'unknown_conflict'
+  );
+
+  // Full end-to-end simulation via adapter
+  const adapter = new IndexedDBBridgeAdapter();
+  await adapter.saveGame(folderGame);
+  await adapter.saveProfile(skyProfile1);
+  await adapter.saveProfile(skyProfile2);
+  await adapter.writeGameFolderFile(folderGame.id, syncedFolder);
+
+  // Simulate game creating an extra autosave -> fileCount increments from 3 to 4
+  const afterGameSave = await adapter.simulateGameSaveUpdate(folderGame.id);
+  assert.equal(afterGameSave.fileCount, 4);
+  assert.equal(afterGameSave.fileName, FOLDER_MODE_LABEL);
+
+  const settings: AppSettings = {
+    defaultStorageRootDir: 'D:\\Games\\ProjectSiena',
+    maxBackupsPerGame: 5,
+    librarySort: 'recent',
+    startupView: 'hub',
+    devModeEnabled: false,
+  };
+
+  // Swap to profile 2 -> auto sync-back (profile 1 gets fileCount 4) + backup (fileCount 4) + swap (folder gets fileCount 2)
+  const swapRes = await executeSwapAndLaunch({
+    adapter,
+    game: folderGame,
+    profiles: [skyProfile1, skyProfile2],
+    targetProfile: skyProfile2,
+    settings,
+  });
+  assert.equal(swapRes.status, 'completed');
+  if (swapRes.status !== 'completed') return;
+
+  assert.equal(swapRes.didSyncBack, true);
+  assert.equal(swapRes.didBackup, true);
+  assert.equal(swapRes.didSwap, true);
+  assert.equal(
+    swapRes.profiles.find((p) => p.id === skyProfile1.id)?.fileCount,
+    4
+  );
+  assert.equal(swapRes.gameFolderFile?.fileCount, 2);
+  assert.equal(swapRes.gameFolderFile?.fileName, FOLDER_MODE_LABEL);
+
+  const backups = await adapter.listBackups(folderGame.id);
+  assert.equal(backups.length, 1);
+  assert.equal(backups[0].fileCount, 4);
+  assert.equal(backups[0].fileName, FOLDER_MODE_LABEL);
+
+  // Restore backup -> restores fileCount 4 into folder & profile 1, creates pre_restore safety backup with fileCount 2
+  const restoreRes = await adapter.restoreBackup(backups[0].id);
+  assert.equal(restoreRes.safetyBackupCreated, true);
+  assert.equal(restoreRes.gameFolderFile.fileCount, 4);
+  assert.equal(restoreRes.restoredProfile?.fileCount, 4);
+
+  const backupsAfterRestore = await adapter.listBackups(folderGame.id);
+  const preRestoreBackup = backupsAfterRestore.find(
+    (b) => b.reason === 'pre_restore'
+  );
+  assert.equal(preRestoreBackup?.fileCount, 2);
 });
 

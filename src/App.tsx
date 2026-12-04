@@ -33,6 +33,7 @@ import type {
   LibraryItemType,
   LibrarySortOrder,
   SaveBackup,
+  SaveMode,
   SaveProfile,
   ToastItem,
   VirtualSaveFile,
@@ -43,6 +44,7 @@ import {
   executeManualSyncBack,
   executeSwapAndLaunch,
   formatBridgeError,
+  formatFileCount,
   shortHash,
 } from './utils/bridgeEngine';
 import { DEFAULT_APP_SETTINGS, sortGames } from './utils/settings';
@@ -227,6 +229,9 @@ export default function App() {
         const loadedSettings = await bridgeAdapter.getSettings();
         if (!active) return;
 
+        setSettings(loadedSettings);
+        setActiveView(loadedSettings.startupView);
+
         // Automatically remove leftover demo items when Testing Mode is disabled
         if (!loadedSettings.devModeEnabled) {
           await bridgeAdapter.clearDemoProjects();
@@ -236,7 +241,6 @@ export default function App() {
         const snapshot = await loadAllLibraryData(loadedSettings);
         if (!active) return;
 
-        setSettings(loadedSettings);
         applyLibrarySnapshot(snapshot);
       } catch (err) {
         if (active) {
@@ -368,6 +372,11 @@ export default function App() {
       values.itemType === 'app' ? 'app' : 'game';
     const isApp = resolvedItemType === 'app';
     const resolvedSaveBridgeEnabled = isApp ? false : values.saveBridgeEnabled;
+    const resolvedSaveMode: SaveMode = resolvedSaveBridgeEnabled
+      ? values.saveMode === 'folder'
+        ? 'folder'
+        : 'file'
+      : 'file';
 
     if (formModalMode === 'edit' && formEditingItem) {
       const wasMissing = formEditingItem.isMissing === true;
@@ -385,10 +394,12 @@ export default function App() {
         slug: toSafeSlug(values.name, formEditingItem.slug),
         coverDataUrl: values.coverDataUrl,
         gameSaveDir: isApp ? '' : values.gameSaveDir,
-        saveFileName: isApp ? '' : values.saveFileName,
+        saveFileName:
+          isApp || resolvedSaveMode === 'folder' ? '' : values.saveFileName,
         storageRootDir: isApp ? '' : values.storageRootDir,
         launchTarget: values.launchTarget,
         saveBridgeEnabled: resolvedSaveBridgeEnabled,
+        saveMode: resolvedSaveMode,
         updatedAt: nowIso,
       };
 
@@ -429,10 +440,12 @@ export default function App() {
       itemType: resolvedItemType,
       coverDataUrl: values.coverDataUrl,
       gameSaveDir: isApp ? '' : values.gameSaveDir,
-      saveFileName: isApp ? '' : values.saveFileName,
+      saveFileName:
+        isApp || resolvedSaveMode === 'folder' ? '' : values.saveFileName,
       storageRootDir: isApp ? '' : values.storageRootDir,
       launchTarget: values.launchTarget,
       saveBridgeEnabled: resolvedSaveBridgeEnabled,
+      saveMode: resolvedSaveMode,
       isMissing: false,
       activeProfileId: null,
       lastLaunchAt: null,
@@ -493,21 +506,39 @@ export default function App() {
     }
 
     const newProfileId = `prof-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const isFolderMode = selectedGame.saveMode === 'folder';
     let fileSizeBytes = 0;
     let fileHash: string | null = null;
     let mtime: number | null = null;
+    let fileCount: number | undefined = isFolderMode ? 0 : undefined;
     let sourceDesc = 'порожній слот';
 
     if (payload.sourceMode === 'import_game_folder' && selectedGameFolderFile) {
       fileSizeBytes = selectedGameFolderFile.fileSizeBytes;
       fileHash = selectedGameFolderFile.fileHash;
       mtime = selectedGameFolderFile.mtime;
-      sourceDesc = `імпорт із папки гри (${shortHash(fileHash)})`;
+      fileCount =
+        typeof selectedGameFolderFile.fileCount === 'number'
+          ? selectedGameFolderFile.fileCount
+          : isFolderMode
+            ? 1
+            : undefined;
+      sourceDesc = isFolderMode
+        ? `імпорт папки (${formatFileCount(fileCount ?? 1)}, ${shortHash(fileHash)})`
+        : `імпорт із папки гри (${shortHash(fileHash)})`;
     } else if (payload.sourceMode === 'upload_pc_file' && payload.uploadedFile) {
       fileSizeBytes = payload.uploadedFile.fileSizeBytes;
       fileHash = payload.uploadedFile.fileHash;
       mtime = payload.uploadedFile.mtime;
-      sourceDesc = `файл із ПК (${shortHash(fileHash)})`;
+      fileCount =
+        typeof payload.uploadedFile.fileCount === 'number'
+          ? payload.uploadedFile.fileCount
+          : isFolderMode
+            ? 1
+            : undefined;
+      sourceDesc = isFolderMode
+        ? `файли із ПК (${formatFileCount(fileCount ?? 1)}, ${shortHash(fileHash)})`
+        : `файл із ПК (${shortHash(fileHash)})`;
     }
 
     const createdProfile: SaveProfile = {
@@ -521,6 +552,7 @@ export default function App() {
       fileSizeBytes,
       fileHash,
       mtime,
+      ...(typeof fileCount === 'number' ? { fileCount } : {}),
     };
 
     await bridgeAdapter.saveProfile(createdProfile);
@@ -1212,7 +1244,9 @@ export default function App() {
       [selectedGame.id]: foreignFile,
     }));
     pushToast(
-      `У папку гри підкладено чужий файл (${shortHash(foreignFile.fileHash)})`,
+      selectedGame.saveMode === 'folder'
+        ? `У папку гри підкладено чужі файли (${formatFileCount(foreignFile.fileCount ?? 1)}, ${shortHash(foreignFile.fileHash)})`
+        : `У папку гри підкладено чужий файл (${shortHash(foreignFile.fileHash)})`,
       'warning'
     );
   };
@@ -1372,18 +1406,24 @@ export default function App() {
     }
     if (confirmDialog.type === 'restore_backup') {
       const { backup } = confirmDialog;
+      const isFolderBackup = typeof backup.fileCount === 'number';
       return {
         title: 'Відновити бекап збереження?',
-        description: `Файл ${backup.fileName} (${shortHash(backup.fileHash)}) буде відновлено у папку гри «${backup.gameName}» для профілю «${backup.profileName}». Поточний файл у папці гри попередньо збережеться у страхувальний бекап.`,
+        description: isFolderBackup
+          ? `Знімок папки (${formatFileCount(backup.fileCount!)}, ${shortHash(backup.fileHash)}) буде відновлено у папку гри «${backup.gameName}» для профілю «${backup.profileName}». Поточний вміст папки попередньо збережеться у страхувальний бекап.`
+          : `Файл ${backup.fileName} (${shortHash(backup.fileHash)}) буде відновлено у папку гри «${backup.gameName}» для профілю «${backup.profileName}». Поточний файл у папці гри попередньо збережеться у страхувальний бекап.`,
         confirmLabel: 'Так, відновити',
         tone: 'accent',
       };
     }
     if (confirmDialog.type === 'delete_backup') {
       const { backup } = confirmDialog;
+      const isFolderBackup = typeof backup.fileCount === 'number';
       return {
         title: 'Видалити цей бекап?',
-        description: `Страхувальна копія ${backup.fileName} (${shortHash(backup.fileHash)}) для «${backup.gameName}» буде видалена назавжди.`,
+        description: isFolderBackup
+          ? `Страхувальна копія папки (${formatFileCount(backup.fileCount!)}, ${shortHash(backup.fileHash)}) для «${backup.gameName}» буде видалена назавжди.`
+          : `Страхувальна копія ${backup.fileName} (${shortHash(backup.fileHash)}) для «${backup.gameName}» буде видалена назавжди.`,
         confirmLabel: 'Так, видалити',
         tone: 'danger',
       };

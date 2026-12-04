@@ -148,12 +148,14 @@ export function validateGameForm(values: GameFormValues): GameFormErrors {
       errors.gameSaveDir = 'Вкажіть папку збережень гри';
     }
 
-    const cleanFileName = values.saveFileName.trim();
-    if (!cleanFileName) {
-      errors.saveFileName = 'Вкажіть назву файлу сейву';
-    } else if (/[\\/]/.test(cleanFileName)) {
-      errors.saveFileName =
-        'Вкажіть лише ім’я файлу без шляху (напр. DS30000.co2)';
+    if (values.saveMode !== 'folder') {
+      const cleanFileName = values.saveFileName.trim();
+      if (!cleanFileName) {
+        errors.saveFileName = 'Вкажіть назву файлу сейву';
+      } else if (/[\\/]/.test(cleanFileName)) {
+        errors.saveFileName =
+          'Вкажіть лише ім’я файлу без шляху (напр. DS30000.co2)';
+      }
     }
 
     if (!values.storageRootDir.trim()) {

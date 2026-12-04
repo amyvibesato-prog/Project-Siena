@@ -15,34 +15,44 @@ test('normalizeAppSettings falls back cleanly to defaults for missing or invalid
       defaultStorageRootDir: '   ',
       maxBackupsPerGame: 99 as never,
       librarySort: 'invalid' as never,
+      startupView: 'invalid' as never,
     }),
     DEFAULT_APP_SETTINGS
   );
 });
 
-test('normalizeAppSettings trims valid storage path and preserves allowed backup counts, sort order, and devModeEnabled', () => {
+test('normalizeAppSettings trims valid storage path and preserves backup counts, sort order, startupView, and devModeEnabled', () => {
   assert.deepEqual(
     normalizeAppSettings({
       defaultStorageRootDir: '  E:\\Vault\\Siena  ',
       maxBackupsPerGame: 10,
       librarySort: 'name',
+      startupView: 'apps',
       devModeEnabled: true,
     }),
     {
       defaultStorageRootDir: 'E:\\Vault\\Siena',
       maxBackupsPerGame: 10,
       librarySort: 'name',
+      startupView: 'apps',
       devModeEnabled: true,
     }
   );
 
-  // Backward compatibility: persisted settings without librarySort or devModeEnabled default safely
+  assert.equal(
+    normalizeAppSettings({ startupView: 'library' }).startupView,
+    'library'
+  );
+
+  // Backward compatibility: persisted settings without newer fields default safely
   const legacyNormalized = normalizeAppSettings({
     defaultStorageRootDir: 'D:\\Games\\ProjectSiena',
     maxBackupsPerGame: 5,
   });
   assert.equal(legacyNormalized.librarySort, 'recent');
+  assert.equal(legacyNormalized.startupView, 'hub');
   assert.equal(legacyNormalized.devModeEnabled, false);
+  assert.equal(DEFAULT_APP_SETTINGS.startupView, 'hub');
   assert.equal(DEFAULT_APP_SETTINGS.devModeEnabled, false);
 });
 
@@ -60,6 +70,7 @@ test('sortGames orders games by recent launch/update or alphabetically by name',
     storageRootDir: 'D:\\Games\\ProjectSiena',
     launchTarget: 'D:\\Games\\game.exe',
     saveBridgeEnabled: true,
+    saveMode: 'file',
     activeProfileId: null,
     lastSyncedMtime: null,
     lastSyncedHash: null,

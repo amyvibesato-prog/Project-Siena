@@ -11,6 +11,7 @@ import type {
 import {
   computeTextSha256Hex,
   executeRestoreBackup,
+  FOLDER_MODE_LABEL,
 } from '../utils/bridgeEngine';
 import { normalizeLibraryItem } from '../utils/hub';
 import { DEFAULT_APP_SETTINGS, normalizeAppSettings } from '../utils/settings';
@@ -674,11 +675,17 @@ export class IndexedDBBridgeAdapter implements BridgeAdapter {
     if (!active || !active.fileHash) {
       return null;
     }
+    const isFolderMode = game.saveMode === 'folder';
     return {
-      fileName: game.saveFileName,
+      fileName: isFolderMode ? FOLDER_MODE_LABEL : game.saveFileName,
       mtime: active.mtime ?? Date.now(),
       fileHash: active.fileHash,
       fileSizeBytes: active.fileSizeBytes,
+      ...(isFolderMode
+        ? { fileCount: active.fileCount ?? 1 }
+        : typeof active.fileCount === 'number'
+          ? { fileCount: active.fileCount }
+          : {}),
       isExternalUnknown: false,
     };
   }
@@ -702,18 +709,25 @@ export class IndexedDBBridgeAdapter implements BridgeAdapter {
   async simulateGameSaveUpdate(gameId: string): Promise<VirtualSaveFile> {
     const game = await this.getGame(gameId);
     const existing = await this.inspectGameFolder(gameId);
+    const isFolderMode = game?.saveMode === 'folder';
     const now = Date.now();
     const baseSize = existing?.fileSizeBytes || 4_194_304;
     const nextSize = baseSize + 32_768 + Math.floor(Math.random() * 65_536);
+    const nextFileCount = isFolderMode
+      ? (existing?.fileCount ?? 0) + 1
+      : undefined;
     const fileHash = await computeTextSha256Hex(
-      `sim-game-save:${gameId}:${now}:${nextSize}:${Math.random()}`
+      `sim-game-save:${gameId}:${now}:${nextSize}:${nextFileCount ?? 1}:${Math.random()}`
     );
 
     const updatedFile: VirtualSaveFile = {
-      fileName: game?.saveFileName ?? existing?.fileName ?? 'save.dat',
+      fileName: isFolderMode
+        ? FOLDER_MODE_LABEL
+        : (game?.saveFileName || existing?.fileName || 'save.dat'),
       mtime: now,
       fileHash,
       fileSizeBytes: nextSize,
+      ...(typeof nextFileCount === 'number' ? { fileCount: nextFileCount } : {}),
       isExternalUnknown: false,
     };
 
@@ -723,17 +737,25 @@ export class IndexedDBBridgeAdapter implements BridgeAdapter {
 
   async simulateExternalUnknownFile(gameId: string): Promise<VirtualSaveFile> {
     const game = await this.getGame(gameId);
+    const existing = await this.inspectGameFolder(gameId);
+    const isFolderMode = game?.saveMode === 'folder';
     const now = Date.now();
     const nextSize = 9_437_184 + Math.floor(Math.random() * 262_144);
+    const nextFileCount = isFolderMode
+      ? Math.max(2, (existing?.fileCount ?? 1) + 2)
+      : undefined;
     const fileHash = await computeTextSha256Hex(
-      `sim-external-unknown:${gameId}:${now}:${nextSize}:${Math.random()}`
+      `sim-external-unknown:${gameId}:${now}:${nextSize}:${nextFileCount ?? 1}:${Math.random()}`
     );
 
     const unknownFile: VirtualSaveFile = {
-      fileName: game?.saveFileName ?? 'unknown.sav',
+      fileName: isFolderMode
+        ? FOLDER_MODE_LABEL
+        : (game?.saveFileName || 'unknown.sav'),
       mtime: now,
       fileHash,
       fileSizeBytes: nextSize,
+      ...(typeof nextFileCount === 'number' ? { fileCount: nextFileCount } : {}),
       isExternalUnknown: true,
     };
 

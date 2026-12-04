@@ -23,4 +23,8 @@ test('buildProfileStoragePreview formats Windows profile subfolder path live', (
     buildProfileStoragePreview('E:\\Saves', 'Відьмак 3'),
     'E:\\Saves\\vidmak-3\\profiles\\'
   );
+  assert.equal(
+    buildProfileStoragePreview('D:\\Games\\ProjectSiena', 'Skyrim Special Edition', 'folder'),
+    'D:\\Games\\ProjectSiena\\skyrim-special-edition\\profiles\\<profile>\\*'
+  );
 });

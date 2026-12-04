@@ -7,11 +7,20 @@ import type {
   GameProject,
   RestoreBackupResult,
   SaveBackup,
+  SaveMode,
   SaveProfile,
   SyncState,
   VirtualSaveFile,
 } from '../types/bridge';
 import { toSafeSlug } from './slug';
+
+export const FOLDER_MODE_LABEL = 'Вся папка (*)';
+
+export interface FolderManifestEntry {
+  name: string;
+  size: number;
+  hash: string;
+}
 
 export async function computeSha256Hex(buffer: ArrayBuffer): Promise<string> {
   if (
@@ -44,6 +53,46 @@ export async function computeTextSha256Hex(text: string): Promise<string> {
   const copy = new ArrayBuffer(bytes.byteLength);
   new Uint8Array(copy).set(bytes);
   return computeSha256Hex(copy);
+}
+
+/**
+ * Deterministically hashes an entire folder manifest by sorting entries by filename
+ * (tie-breaking on size and hash) and computing a single SHA-256 digest.
+ */
+export async function computeFolderManifestHash(
+  entries: FolderManifestEntry[]
+): Promise<string> {
+  const sorted = [...entries].sort((a, b) => {
+    if (a.name < b.name) return -1;
+    if (a.name > b.name) return 1;
+    if (a.size !== b.size) return a.size - b.size;
+    if (a.hash < b.hash) return -1;
+    if (a.hash > b.hash) return 1;
+    return 0;
+  });
+
+  const payload = [
+    `folder-v1:${sorted.length}`,
+    ...sorted.map((entry) => `${entry.name}\0${entry.size}\0${entry.hash}`),
+  ].join('\n');
+
+  return computeTextSha256Hex(payload);
+}
+
+export function formatFileCount(count: number): string {
+  const normalized = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+  const mod100 = normalized % 100;
+  const mod10 = normalized % 10;
+  if (mod100 >= 11 && mod100 <= 14) {
+    return `${normalized} файлів`;
+  }
+  if (mod10 === 1) {
+    return `${normalized} файл`;
+  }
+  if (mod10 >= 2 && mod10 <= 4) {
+    return `${normalized} файли`;
+  }
+  return `${normalized} файлів`;
 }
 
 export function shortHash(hash: string | null | undefined): string {
@@ -83,12 +132,16 @@ export function buildProfileFilePreview(
   storageRootDir: string,
   gameSlug: string,
   profileName: string,
-  saveFileName: string
+  saveFileName: string,
+  saveMode: SaveMode = 'file'
 ): string {
   const cleanRoot =
     storageRootDir.trim().replace(/[\\/]+$/, '') || 'D:\\Games\\ProjectSiena';
   const cleanGameSlug = gameSlug.trim() || 'game';
   const profileSlug = toSafeSlug(profileName, 'new-profile');
+  if (saveMode === 'folder') {
+    return `${cleanRoot}\\${cleanGameSlug}\\profiles\\${profileSlug}\\*`;
+  }
   const cleanFile = saveFileName.trim() || 'save.dat';
   return `${cleanRoot}\\${cleanGameSlug}\\profiles\\${profileSlug}\\${cleanFile}`;
 }
@@ -222,16 +275,29 @@ async function createRotatedBackup(
   reason: BackupReason,
   maxBackupsPerGame: number
 ): Promise<SaveBackup> {
+  const isFolderMode = game.saveMode === 'folder';
+  const resolvedFileCount =
+    typeof file.fileCount === 'number'
+      ? file.fileCount
+      : isFolderMode
+        ? (profile?.fileCount ?? 1)
+        : undefined;
+
   const backup: SaveBackup = {
     id: makeId('bak'),
     gameId: game.id,
     gameName: game.name,
     profileId: profile?.id ?? null,
-    profileName: profile?.name ?? 'Невідомий файл',
-    fileName: file.fileName || game.saveFileName,
+    profileName:
+      profile?.name ?? (isFolderMode ? 'Невідома папка' : 'Невідомий файл'),
+    fileName:
+      file.fileName || (isFolderMode ? FOLDER_MODE_LABEL : game.saveFileName),
     createdAt: Date.now(),
     fileSizeBytes: file.fileSizeBytes,
     fileHash: file.fileHash,
+    ...(typeof resolvedFileCount === 'number'
+      ? { fileCount: resolvedFileCount }
+      : {}),
     reason,
   };
 
@@ -245,7 +311,7 @@ async function createRotatedBackup(
 
   const logMessage =
     reason === 'conflict_override'
-      ? `Створено бекап конфліктного файлу (${shortHash(file.fileHash)}) перед перезаписом`
+      ? `Створено бекап конфліктного ${isFolderMode ? 'збереження папки' : 'файлу'} (${shortHash(file.fileHash)}) перед перезаписом`
       : reason === 'pre_restore'
         ? `Створено страхувальний бекап (${shortHash(file.fileHash)}) перед відновленням`
         : `Створено страхувальний бекап профілю «${backup.profileName}» (${shortHash(file.fileHash)})`;
@@ -282,6 +348,9 @@ export async function executeManualSyncBack(params: {
     mtime: gameFolderFile.mtime,
     fileHash: gameFolderFile.fileHash,
     fileSizeBytes: gameFolderFile.fileSizeBytes,
+    ...(typeof gameFolderFile.fileCount === 'number'
+      ? { fileCount: gameFolderFile.fileCount }
+      : {}),
     updatedAt: nowIso,
   };
 
@@ -372,6 +441,9 @@ export async function executeSwapAndLaunch(params: {
         fileSizeBytes: gameFolderFile.fileSizeBytes,
         fileHash: gameFolderFile.fileHash,
         mtime: gameFolderFile.mtime,
+        ...(typeof gameFolderFile.fileCount === 'number'
+          ? { fileCount: gameFolderFile.fileCount }
+          : {}),
       };
       await adapter.saveProfile(createdProfile);
       currentProfiles = [createdProfile, ...currentProfiles];
@@ -379,13 +451,13 @@ export async function executeSwapAndLaunch(params: {
         adapter,
         currentGame,
         'profile_created',
-        `Створено профіль «${createdProfile.name}» із невідомого файлу папки гри`
+        `Створено профіль «${createdProfile.name}» із невідомого ${currentGame.saveMode === 'folder' ? 'вмісту папки гри' : 'файлу папки гри'}`
       );
       await appendLog(
         adapter,
         currentGame,
         'conflict_resolved',
-        `Конфлікт вирішено: файл збережено як новий профіль «${createdProfile.name}»`
+        `Конфлікт вирішено: збереження перенесено у новий профіль «${createdProfile.name}»`
       );
     } else if (conflictResolution.action === 'update_active' && activeProfile) {
       const updatedActive: SaveProfile = {
@@ -393,6 +465,9 @@ export async function executeSwapAndLaunch(params: {
         mtime: gameFolderFile.mtime,
         fileHash: gameFolderFile.fileHash,
         fileSizeBytes: gameFolderFile.fileSizeBytes,
+        ...(typeof gameFolderFile.fileCount === 'number'
+          ? { fileCount: gameFolderFile.fileCount }
+          : {}),
         updatedAt: nowIso,
       };
       await adapter.saveProfile(updatedActive);
@@ -456,6 +531,9 @@ export async function executeSwapAndLaunch(params: {
       mtime: gameFolderFile.mtime,
       fileHash: gameFolderFile.fileHash,
       fileSizeBytes: gameFolderFile.fileSizeBytes,
+      ...(typeof gameFolderFile.fileCount === 'number'
+        ? { fileCount: gameFolderFile.fileCount }
+        : {}),
       updatedAt: nowIso,
     };
     await adapter.saveProfile(syncedActive);
@@ -504,11 +582,17 @@ export async function executeSwapAndLaunch(params: {
     }
 
     if (currentTarget.fileHash) {
+      const isFolderMode = currentGame.saveMode === 'folder';
       const nextFolderFile: VirtualSaveFile = {
-        fileName: currentGame.saveFileName,
+        fileName: isFolderMode ? FOLDER_MODE_LABEL : currentGame.saveFileName,
         mtime: currentTarget.mtime ?? Date.now(),
         fileHash: currentTarget.fileHash,
         fileSizeBytes: currentTarget.fileSizeBytes,
+        ...(isFolderMode
+          ? { fileCount: currentTarget.fileCount ?? 1 }
+          : typeof currentTarget.fileCount === 'number'
+            ? { fileCount: currentTarget.fileCount }
+            : {}),
         isExternalUnknown: false,
       };
       await adapter.writeGameFolderFile(currentGame.id, nextFolderFile);
@@ -621,11 +705,22 @@ export async function executeRestoreBackup(params: {
 
   const freshMtime = Date.now();
   const nowIso = new Date().toISOString();
+  const isFolderMode = game.saveMode === 'folder';
+  const restoredFileCount =
+    typeof backup.fileCount === 'number'
+      ? backup.fileCount
+      : isFolderMode
+        ? 1
+        : undefined;
   const restoredFile: VirtualSaveFile = {
-    fileName: backup.fileName || game.saveFileName,
+    fileName:
+      backup.fileName || (isFolderMode ? FOLDER_MODE_LABEL : game.saveFileName),
     mtime: freshMtime,
     fileHash: backup.fileHash,
     fileSizeBytes: backup.fileSizeBytes,
+    ...(typeof restoredFileCount === 'number'
+      ? { fileCount: restoredFileCount }
+      : {}),
     isExternalUnknown: false,
   };
 
@@ -645,6 +740,9 @@ export async function executeRestoreBackup(params: {
       mtime: freshMtime,
       fileHash: backup.fileHash,
       fileSizeBytes: backup.fileSizeBytes,
+      ...(typeof restoredFileCount === 'number'
+        ? { fileCount: restoredFileCount }
+        : {}),
       updatedAt: nowIso,
     };
     await adapter.saveProfile(updatedProfile);

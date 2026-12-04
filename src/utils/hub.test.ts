@@ -6,6 +6,7 @@ import {
   formatHubLastCaption,
   normalizeItemType,
   normalizeLibraryItem,
+  normalizeSaveMode,
   pickHubFeaturedItem,
 } from './hub';
 
@@ -19,6 +20,7 @@ const baseItem: Omit<
   storageRootDir: '',
   launchTarget: 'C:\\Program Files\\App\\app.exe',
   saveBridgeEnabled: false,
+  saveMode: 'file',
   isMissing: false,
   activeProfileId: null,
   lastSyncedMtime: null,
@@ -65,6 +67,46 @@ test('normalizeLibraryItem defaults missing itemType to game and forces saveBrid
   const normalizedApp = normalizeLibraryItem(appWithStaleBridgeFlag);
   assert.equal(normalizedApp.itemType, 'app');
   assert.equal(normalizedApp.saveBridgeEnabled, false);
+  assert.equal(normalizedApp.saveMode, 'file');
+});
+
+test('normalizeSaveMode and normalizeLibraryItem default missing saveMode to file and preserve folder for games', () => {
+  assert.equal(normalizeSaveMode('folder'), 'folder');
+  assert.equal(normalizeSaveMode('file'), 'file');
+  assert.equal(normalizeSaveMode(undefined), 'file');
+  assert.equal(normalizeSaveMode('invalid'), 'file');
+
+  const legacyWithoutSaveMode = {
+    ...baseItem,
+    id: 'legacy-ds3',
+    slug: 'dark-souls-iii',
+    name: 'Dark Souls III',
+    itemType: 'game' as const,
+    saveBridgeEnabled: true,
+    lastLaunchAt: null,
+    createdAt: '2026-12-01T00:00:00.000Z',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+    saveMode: undefined,
+  };
+  assert.equal(normalizeLibraryItem(legacyWithoutSaveMode).saveMode, 'file');
+
+  const folderGame = normalizeLibraryItem({
+    ...legacyWithoutSaveMode,
+    id: 'game-skyrim',
+    slug: 'skyrim',
+    name: 'Skyrim Special Edition',
+    saveMode: 'folder',
+  });
+  assert.equal(folderGame.saveMode, 'folder');
+
+  // Apps always normalize to saveMode: 'file'
+  const appWithFolderMode = normalizeLibraryItem({
+    ...legacyWithoutSaveMode,
+    id: 'app-obs',
+    itemType: 'app',
+    saveMode: 'folder',
+  });
+  assert.equal(appWithFolderMode.saveMode, 'file');
 });
 
 test('pickHubFeaturedItem selects most recently launched item, falls back to newest, and returns null when empty', () => {

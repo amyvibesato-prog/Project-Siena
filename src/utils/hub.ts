@@ -1,4 +1,4 @@
-import type { GameProject, LibraryItemType } from '../types/bridge';
+import type { GameProject, LibraryItemType, SaveMode } from '../types/bridge';
 
 /**
  * Normalizes persisted itemType with backward-compatible default ('game').
@@ -8,13 +8,21 @@ export function normalizeItemType(value: unknown): LibraryItemType {
 }
 
 /**
+ * Normalizes persisted saveMode with backward-compatible default ('file').
+ */
+export function normalizeSaveMode(value: unknown): SaveMode {
+  return value === 'folder' ? 'folder' : 'file';
+}
+
+/**
  * Normalizes a persisted GameProject record from IndexedDB (including records
- * saved in earlier stages without itemType, saveBridgeEnabled, or isMissing).
+ * saved in earlier stages without itemType, saveBridgeEnabled, saveMode, or isMissing).
  */
 export function normalizeLibraryItem(
-  raw: Omit<GameProject, 'itemType' | 'saveBridgeEnabled'> & {
+  raw: Omit<GameProject, 'itemType' | 'saveBridgeEnabled' | 'saveMode'> & {
     itemType?: unknown;
     saveBridgeEnabled?: boolean;
+    saveMode?: unknown;
   }
 ): GameProject {
   const itemType = normalizeItemType(raw.itemType);
@@ -23,6 +31,7 @@ export function normalizeLibraryItem(
     itemType,
     saveBridgeEnabled:
       itemType === 'app' ? false : (raw.saveBridgeEnabled ?? true),
+    saveMode: itemType === 'app' ? 'file' : normalizeSaveMode(raw.saveMode),
     isMissing: raw.isMissing ?? false,
   };
 }

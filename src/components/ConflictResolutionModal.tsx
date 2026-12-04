@@ -15,6 +15,7 @@ import {
   type ConflictResolutionAction,
   formatBytes,
   formatDateTime,
+  formatFileCount,
   shortHash,
 } from '../utils/bridgeEngine';
 
@@ -59,6 +60,8 @@ export const ConflictResolutionModal: React.FC<
   if (!isOpen || !game || !gameFolderFile || !targetProfile) {
     return null;
   }
+
+  const isFolderMode = game.saveMode === 'folder';
 
   const handleSaveAsNew = async () => {
     const trimmed = newProfileName.trim();
@@ -120,7 +123,9 @@ export const ConflictResolutionModal: React.FC<
                 id={titleId}
                 className="text-[16px] font-semibold text-slate-100 leading-tight"
               >
-                Виявлено невідомий файл збереження
+                {isFolderMode
+                  ? 'Виявлено невідомий вміст папки збережень'
+                  : 'Виявлено невідомий файл збереження'}
               </h2>
               <p className="text-[12px] text-[#8B94A6] truncate">
                 {game.name} • Перед запуском «{targetProfile.name}»
@@ -142,15 +147,24 @@ export const ConflictResolutionModal: React.FC<
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-4">
           <p className="text-[13px] text-[#9AA3B5] leading-relaxed">
-            Файл у папці гри не збігається з очікуваним активним профілем. Оберіть, як зберегти цей файл перед підміною:
+            {isFolderMode
+              ? 'Вміст папки сейвів гри не збігається з очікуваним активним профілем. Оберіть, як зберегти поточні файли перед підміною:'
+              : 'Файл у папці гри не збігається з очікуваним активним профілем. Оберіть, як зберегти цей файл перед підміною:'}
           </p>
 
           {/* Detected File Info */}
           <div className="rounded-xl bg-[#0B0D12] border border-white/[0.08] p-3.5 grid grid-cols-3 gap-3 text-[12px]">
             <div className="min-w-0">
-              <span className="block text-[#8B94A6] mb-0.5">Файл / час</span>
-              <span className="font-mono text-slate-100 block truncate">
-                {gameFolderFile.fileName}
+              <span className="block text-[#8B94A6] mb-0.5">
+                {isFolderMode ? 'Папка / час' : 'Файл / час'}
+              </span>
+              <span
+                data-testid="conflict-file-label"
+                className="font-mono text-slate-100 block truncate"
+              >
+                {isFolderMode
+                  ? formatFileCount(gameFolderFile.fileCount ?? 1)
+                  : gameFolderFile.fileName}
               </span>
               <span className="font-mono text-[#8B94A6] tabular-nums">
                 {formatDateTime(gameFolderFile.mtime)}
@@ -180,7 +194,9 @@ export const ConflictResolutionModal: React.FC<
               <span>Зберегти як новий профіль</span>
             </div>
             <p className="text-[12px] text-[#8B94A6]">
-              Збереже знайдений файл у новий слот бібліотеки, після чого продовжить запуск «{targetProfile.name}».
+              {isFolderMode
+                ? `Збереже знайдений вміст папки у новий слот бібліотеки, після чого продовжить запуск «${targetProfile.name}».`
+                : `Збереже знайдений файл у новий слот бібліотеки, після чого продовжить запуск «${targetProfile.name}».`}
             </p>
             <div className="flex items-center gap-2">
               <input
@@ -226,7 +242,9 @@ export const ConflictResolutionModal: React.FC<
                   Оновити активний профіль («{activeProfile.name}»)
                 </span>
                 <span className="mt-0.5 block text-[12px] text-[#8B94A6]">
-                  Замінить файл у слоті «{activeProfile.name}» поточним файлом із папки гри та продовжить запуск.
+                  {isFolderMode
+                    ? `Замінить збереження у слоті «${activeProfile.name}» поточним вмістом папки гри та продовжить запуск.`
+                    : `Замінить файл у слоті «${activeProfile.name}» поточним файлом із папки гри та продовжить запуск.`}
                 </span>
               </div>
             </button>
@@ -248,7 +266,9 @@ export const ConflictResolutionModal: React.FC<
                 Бекап і перезаписати
               </span>
               <span className="mt-0.5 block text-[12px] text-rose-200/75">
-                Збереже невідомий файл у _backups/ та підмінить його профілем «{targetProfile.name}».
+                {isFolderMode
+                  ? `Збереже невідомий вміст папки у _backups/ та підмінить його профілем «${targetProfile.name}».`
+                  : `Збереже невідомий файл у _backups/ та підмінить його профілем «${targetProfile.name}».`}
               </span>
             </div>
           </button>

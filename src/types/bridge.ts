@@ -7,6 +7,8 @@ export type SyncState =
 
 export type LibraryItemType = 'game' | 'app';
 
+export type SaveMode = 'file' | 'folder';
+
 export interface GameProject {
   id: string;
   slug: string;
@@ -18,6 +20,7 @@ export interface GameProject {
   storageRootDir: string;
   launchTarget: string;
   saveBridgeEnabled: boolean;
+  saveMode: SaveMode;
   isMissing?: boolean;
   isDemo?: boolean;
   activeProfileId: string | null;
@@ -39,6 +42,7 @@ export interface SaveProfile {
   fileSizeBytes: number;
   fileHash: string | null;
   mtime: number | null;
+  fileCount?: number;
 }
 
 export interface DeleteGameOptions {
@@ -54,6 +58,7 @@ export interface GameFormValues {
   storageRootDir: string;
   launchTarget: string;
   saveBridgeEnabled: boolean;
+  saveMode: SaveMode;
 }
 
 export interface ToastItem {
@@ -74,10 +79,13 @@ export type BackupLimitOption = 3 | 5 | 10 | 20;
 
 export type LibrarySortOrder = 'recent' | 'name';
 
+export type StartupViewOption = 'hub' | 'library' | 'apps';
+
 export interface AppSettings {
   defaultStorageRootDir: string;
   maxBackupsPerGame: BackupLimitOption;
   librarySort: LibrarySortOrder;
+  startupView: StartupViewOption;
   devModeEnabled: boolean;
 }
 
@@ -86,6 +94,7 @@ export interface VirtualSaveFile {
   mtime: number;
   fileHash: string;
   fileSizeBytes: number;
+  fileCount?: number;
   isExternalUnknown?: boolean;
 }
 
@@ -101,6 +110,7 @@ export interface SaveBackup {
   createdAt: number;
   fileSizeBytes: number;
   fileHash: string;
+  fileCount?: number;
   reason: BackupReason;
 }
 

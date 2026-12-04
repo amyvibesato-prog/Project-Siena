@@ -19,7 +19,6 @@ interface HubPortalCardProps {
   title: string;
   count: number;
   featuredItem: GameProject | null;
-  shortcutKey: '1' | '2';
   testId: string;
   onClick: () => void;
 }
@@ -29,7 +28,6 @@ const HubPortalCard: React.FC<HubPortalCardProps> = ({
   title,
   count,
   featuredItem,
-  shortcutKey,
   testId,
   onClick,
 }) => {
@@ -101,20 +99,12 @@ const HubPortalCard: React.FC<HubPortalCardProps> = ({
           />
         </div>
 
-        <div className="flex items-center gap-2">
-          <span
-            data-testid={`${testId}-count`}
-            className="px-3 py-1 rounded-full bg-[#0B0D12]/75 backdrop-blur-md border border-white/[0.1] text-[12px] font-medium text-slate-200 tabular-nums"
-          >
-            {countLabel}
-          </span>
-          <kbd
-            aria-hidden="true"
-            className="w-6 h-6 rounded-md bg-[#0B0D12]/70 border border-white/[0.09] text-[11px] font-mono text-[#8B94A6] group-hover:text-[#F3C264] group-hover:border-[#E5A93C]/40 flex items-center justify-center transition-colors"
-          >
-            {shortcutKey}
-          </kbd>
-        </div>
+        <span
+          data-testid={`${testId}-count`}
+          className="px-3 py-1 rounded-full bg-[#0B0D12]/75 backdrop-blur-md border border-white/[0.1] text-[12px] font-medium text-slate-200 tabular-nums"
+        >
+          {countLabel}
+        </span>
       </div>
 
       {/* Bottom Row: Title + Last Launched Caption */}
@@ -178,7 +168,6 @@ export const StartHubView: React.FC<StartHubViewProps> = ({
               title="Ігри"
               count={gamesCount}
               featuredItem={featuredGame}
-              shortcutKey="1"
               testId="hub-card-games"
               onClick={() => onSelectCategory('library')}
             />
@@ -187,7 +176,6 @@ export const StartHubView: React.FC<StartHubViewProps> = ({
               title="Програми"
               count={appsCount}
               featuredItem={featuredApp}
-              shortcutKey="2"
               testId="hub-card-apps"
               onClick={() => onSelectCategory('apps')}
             />

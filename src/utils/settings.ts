@@ -3,6 +3,7 @@ import type {
   BackupLimitOption,
   GameProject,
   LibrarySortOrder,
+  StartupViewOption,
 } from '../types/bridge';
 
 export const ALLOWED_BACKUP_LIMITS: readonly BackupLimitOption[] = [
@@ -14,10 +15,17 @@ export const ALLOWED_LIBRARY_SORTS: readonly LibrarySortOrder[] = [
   'name',
 ] as const;
 
+export const ALLOWED_STARTUP_VIEWS: readonly StartupViewOption[] = [
+  'hub',
+  'library',
+  'apps',
+] as const;
+
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   defaultStorageRootDir: 'D:\\Games\\ProjectSiena',
   maxBackupsPerGame: 5,
   librarySort: 'recent',
+  startupView: 'hub',
   devModeEnabled: false,
 };
 
@@ -42,12 +50,19 @@ export function normalizeAppSettings(
     ? (raw?.librarySort as LibrarySortOrder)
     : DEFAULT_APP_SETTINGS.librarySort;
 
+  const startupView = ALLOWED_STARTUP_VIEWS.includes(
+    raw?.startupView as StartupViewOption
+  )
+    ? (raw?.startupView as StartupViewOption)
+    : DEFAULT_APP_SETTINGS.startupView;
+
   const devModeEnabled = raw?.devModeEnabled === true;
 
   return {
     defaultStorageRootDir: dir,
     maxBackupsPerGame: limit,
     librarySort,
+    startupView,
     devModeEnabled,
   };
 }

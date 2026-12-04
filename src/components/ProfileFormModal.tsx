@@ -14,8 +14,11 @@ import type {
 } from '../types/bridge';
 import {
   buildProfileFilePreview,
+  computeFolderManifestHash,
   computeSha256Hex,
+  FOLDER_MODE_LABEL,
   formatBytes,
+  formatFileCount,
   shortHash,
 } from '../utils/bridgeEngine';
 
@@ -24,6 +27,7 @@ export interface UploadedSaveMeta {
   fileSizeBytes: number;
   fileHash: string;
   mtime: number;
+  fileCount?: number;
 }
 
 export interface ProfileFormSubmitPayload {
@@ -97,28 +101,67 @@ export const ProfileFormModal: React.FC<ProfileFormModalProps> = ({
     return null;
   }
 
+  const isFolderMode = game.saveMode === 'folder';
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) {
+    const selectedFiles = Array.from(e.target.files ?? []);
+    if (selectedFiles.length === 0) {
       return;
     }
 
     setIsHashing(true);
     setSourceError(null);
     try {
-      const buffer = await file.arrayBuffer();
-      const fileHash = await computeSha256Hex(buffer);
-      setUploadedFile({
-        fileName: file.name,
-        fileSizeBytes: file.size,
-        fileHash,
-        mtime: file.lastModified || Date.now(),
-      });
+      if (isFolderMode) {
+        const manifestEntries = await Promise.all(
+          selectedFiles.map(async (file) => {
+            const buffer = await file.arrayBuffer();
+            const hash = await computeSha256Hex(buffer);
+            return {
+              name: file.name,
+              size: file.size,
+              hash,
+            };
+          })
+        );
+        const manifestHash = await computeFolderManifestHash(manifestEntries);
+        const totalSizeBytes = selectedFiles.reduce(
+          (sum, file) => sum + file.size,
+          0
+        );
+        const newestMtime = selectedFiles.reduce(
+          (latest, file) => Math.max(latest, file.lastModified || 0),
+          0
+        );
+
+        setUploadedFile({
+          fileName: FOLDER_MODE_LABEL,
+          fileSizeBytes: totalSizeBytes,
+          fileHash: manifestHash,
+          mtime: newestMtime || Date.now(),
+          fileCount: selectedFiles.length,
+        });
+      } else {
+        const file = selectedFiles[0];
+        const buffer = await file.arrayBuffer();
+        const fileHash = await computeSha256Hex(buffer);
+        setUploadedFile({
+          fileName: file.name,
+          fileSizeBytes: file.size,
+          fileHash,
+          mtime: file.lastModified || Date.now(),
+        });
+      }
     } catch {
-      setSourceError('Не вдалося обчислити SHA-256 вибраного файлу');
+      setSourceError(
+        isFolderMode
+          ? 'Не вдалося обчислити SHA-256 вибраних файлів'
+          : 'Не вдалося обчислити SHA-256 вибраного файлу'
+      );
       setUploadedFile(null);
     } finally {
       setIsHashing(false);
+      e.target.value = '';
     }
   };
 
@@ -147,12 +190,18 @@ export const ProfileFormModal: React.FC<ProfileFormModalProps> = ({
     if (mode === 'create') {
       if (sourceMode === 'import_game_folder' && !gameFolderFile) {
         setSourceError(
-          'У папці гри зараз немає файлу для імпорту — оберіть інше джерело'
+          isFolderMode
+            ? 'У папці сейвів гри зараз немає файлів для імпорту — оберіть інше джерело'
+            : 'У папці гри зараз немає файлу для імпорту — оберіть інше джерело'
         );
         return;
       }
       if (sourceMode === 'upload_pc_file' && !uploadedFile) {
-        setSourceError('Оберіть файл збереження з комп’ютера');
+        setSourceError(
+          isFolderMode
+            ? 'Оберіть файли збережень із комп’ютера'
+            : 'Оберіть файл збереження з комп’ютера'
+        );
         return;
       }
     }
@@ -176,7 +225,8 @@ export const ProfileFormModal: React.FC<ProfileFormModalProps> = ({
     game.storageRootDir,
     game.slug,
     name,
-    game.saveFileName
+    game.saveFileName,
+    game.saveMode
   );
 
   const sourceOptions: Array<{
@@ -188,26 +238,37 @@ export const ProfileFormModal: React.FC<ProfileFormModalProps> = ({
   }> = [
     {
       id: 'import_game_folder',
-      title: 'Імпортувати поточний файл із папки гри',
+      title: isFolderMode
+        ? 'Імпортувати поточну папку сейвів гри'
+        : 'Імпортувати поточний файл із папки гри',
       description: gameFolderFile
-        ? `${gameFolderFile.fileName} • ${formatBytes(gameFolderFile.fileSizeBytes)} • SHA-256 ${shortHash(gameFolderFile.fileHash)}`
-        : 'У папці гри зараз немає активного файлу збереження',
+        ? isFolderMode
+          ? `${formatFileCount(gameFolderFile.fileCount ?? 1)} • ${formatBytes(gameFolderFile.fileSizeBytes)} • SHA-256 ${shortHash(gameFolderFile.fileHash)}`
+          : `${gameFolderFile.fileName} • ${formatBytes(gameFolderFile.fileSizeBytes)} • SHA-256 ${shortHash(gameFolderFile.fileHash)}`
+        : isFolderMode
+          ? 'У папці сейвів гри зараз немає файлів збережень'
+          : 'У папці гри зараз немає активного файлу збереження',
       icon: FolderDown,
       disabled: !gameFolderFile,
     },
     {
       id: 'upload_pc_file',
-      title: 'Завантажити файл із ПК',
+      title: isFolderMode ? 'Завантажити файли з ПК' : 'Завантажити файл із ПК',
       description: uploadedFile
-        ? `${uploadedFile.fileName} • ${formatBytes(uploadedFile.fileSizeBytes)} • SHA-256 ${shortHash(uploadedFile.fileHash)}`
-        : 'Оберіть локальний файл сейву — хеш SHA-256 обчислиться автоматично',
+        ? isFolderMode
+          ? `${formatFileCount(uploadedFile.fileCount ?? 1)} • ${formatBytes(uploadedFile.fileSizeBytes)} • SHA-256 ${shortHash(uploadedFile.fileHash)}`
+          : `${uploadedFile.fileName} • ${formatBytes(uploadedFile.fileSizeBytes)} • SHA-256 ${shortHash(uploadedFile.fileHash)}`
+        : isFolderMode
+          ? 'Оберіть файли збережень — спільний SHA-256 маніфесту обчислиться автоматично'
+          : 'Оберіть локальний файл сейву — хеш SHA-256 обчислиться автоматично',
       icon: Upload,
     },
     {
       id: 'empty_slot',
       title: 'Порожній слот (нове проходження)',
-      description:
-        'Створити чистий профіль без початкового файлу для старту нової гри',
+      description: isFolderMode
+        ? 'Створити чистий профіль (0 файлів) для старту нового проходження'
+        : 'Створити чистий профіль без початкового файлу для старту нової гри',
       icon: Sparkles,
     },
   ];
@@ -322,12 +383,14 @@ export const ProfileFormModal: React.FC<ProfileFormModalProps> = ({
             {mode === 'create' && (
               <div>
                 <span className="block text-[12.5px] font-medium text-slate-300 mb-2">
-                  Джерело файлу
+                  {isFolderMode ? 'Джерело папки збережень' : 'Джерело файлу'}
                 </span>
 
                 <div
                   role="radiogroup"
-                  aria-label="Джерело файлу"
+                  aria-label={
+                    isFolderMode ? 'Джерело папки збережень' : 'Джерело файлу'
+                  }
                   className="flex flex-col gap-2.5"
                 >
                   {sourceOptions.map((option) => {
@@ -379,6 +442,7 @@ export const ProfileFormModal: React.FC<ProfileFormModalProps> = ({
                             <input
                               ref={fileInputRef}
                               type="file"
+                              multiple={isFolderMode}
                               onChange={handleFileChange}
                               data-testid="profile-pc-file-input"
                               tabIndex={-1}
@@ -399,8 +463,12 @@ export const ProfileFormModal: React.FC<ProfileFormModalProps> = ({
                                 {isHashing
                                   ? 'Обчислення SHA-256...'
                                   : uploadedFile
-                                    ? 'Обрати інший файл'
-                                    : 'Обрати файл із ПК'}
+                                    ? isFolderMode
+                                      ? 'Обрати інші файли'
+                                      : 'Обрати інший файл'
+                                    : isFolderMode
+                                      ? 'Обрати файли із ПК'
+                                      : 'Обрати файл із ПК'}
                               </span>
                             </button>
                           </div>

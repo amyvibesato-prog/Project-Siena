@@ -3,6 +3,7 @@ import {
   FileSearch,
   FolderOpen,
   ImagePlus,
+  Info,
   Loader2,
   Search,
   Trash2,
@@ -15,6 +16,7 @@ import type {
   GameFormValues,
   GameProject,
   LibraryItemType,
+  SaveMode,
   ToastItem,
 } from '../types/bridge';
 import type { CoverCandidate } from '../types/covers';
@@ -63,6 +65,7 @@ function buildInitialValues(
       storageRootDir: defaultStorageRootDir || DEFAULT_STORAGE_ROOT,
       launchTarget: prefillDraft?.launchTarget ?? '',
       saveBridgeEnabled: isApp ? false : (prefillDraft?.saveBridgeEnabled ?? true),
+      saveMode: 'file',
     };
   }
 
@@ -78,6 +81,12 @@ function buildInitialValues(
     launchTarget: game.launchTarget,
     saveBridgeEnabled:
       effectiveType === 'app' ? false : (game.saveBridgeEnabled ?? true),
+    saveMode:
+      effectiveType === 'app'
+        ? 'file'
+        : game.saveMode === 'folder'
+          ? 'folder'
+          : 'file',
   };
 }
 
@@ -399,6 +408,32 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
     }
   };
 
+  const handleSaveModeChange = (nextMode: SaveMode) => {
+    setValues((prev) => ({ ...prev, saveMode: nextMode }));
+    if (nextMode === 'folder') {
+      setErrors((prev) => {
+        if (!prev.saveFileName) return prev;
+        const next = { ...prev };
+        delete next.saveFileName;
+        return next;
+      });
+    }
+  };
+
+  const handleBrowseSaveDir = async () => {
+    const pickedFolder = await dialogAdapter.pickFolder(values.gameSaveDir);
+    if (pickedFolder) {
+      updateField('gameSaveDir', pickedFolder);
+      return;
+    }
+    if (!dialogAdapter.isNative) {
+      onToast?.(
+        'Нативний вибір папки доступний у Windows-версії (.exe)',
+        'info'
+      );
+    }
+  };
+
   const handleBrowseStorageRoot = async () => {
     const pickedFolder = await dialogAdapter.pickFolder(values.storageRootDir);
     if (pickedFolder) {
@@ -433,17 +468,22 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
     setIsSubmitting(true);
     try {
       const bridgeOn = !isAppMode && values.saveBridgeEnabled;
+      const resolvedSaveMode: SaveMode = bridgeOn ? values.saveMode : 'file';
       await onSubmit({
         name: values.name.trim(),
         itemType: effectiveItemType,
         coverDataUrl: values.coverDataUrl,
         gameSaveDir: bridgeOn ? values.gameSaveDir.trim() : '',
-        saveFileName: bridgeOn ? values.saveFileName.trim() : '',
+        saveFileName:
+          bridgeOn && resolvedSaveMode !== 'folder'
+            ? values.saveFileName.trim()
+            : '',
         storageRootDir: bridgeOn
           ? values.storageRootDir.trim()
           : values.storageRootDir.trim() || defaultStorageRootDir,
         launchTarget: values.launchTarget.trim(),
         saveBridgeEnabled: bridgeOn,
+        saveMode: resolvedSaveMode,
       });
     } finally {
       setIsSubmitting(false);
@@ -454,8 +494,10 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
     values.coverDataUrl ?? generateFallbackCover(values.name, effectiveItemType);
   const subfolderPreview = buildProfileStoragePreview(
     values.storageRootDir,
-    values.name
+    values.name,
+    values.saveMode
   );
+  const isFolderMode = values.saveMode === 'folder';
   const canSearchCovers =
     !isAppMode && values.name.trim().length > 0 && !isSearchingCovers;
 
@@ -791,23 +833,75 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                 {/* Save Bridge Configuration Fields (hidden for apps and launcher-only mode) */}
                 {!isAppMode && values.saveBridgeEnabled && (
                   <div className="flex flex-col gap-4">
-                    <div className="flex items-center justify-between gap-3 rounded-xl bg-[#181D27]/75 border border-white/[0.07] px-3.5 py-2.5">
-                      <span className="text-[12px] text-[#9AA3B5] leading-snug">
-                        Оберіть існуючий файл сейву, щоб заповнити папку й назву за 1 клік
+                    {/* Save Mode Segmented Pill Toggle */}
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-[12.5px] font-medium text-slate-300">
+                        Режим збережень
                       </span>
-                      <button
-                        type="button"
-                        data-testid="pick-save-file-btn"
-                        onClick={() => void handlePickSaveFile()}
-                        className="px-3 py-1.5 rounded-lg bg-[#E5A93C]/[0.12] hover:bg-[#E5A93C]/[0.2] border border-[#E5A93C]/40 text-[12px] font-medium text-[#F3C264] inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C]"
+                      <div
+                        role="radiogroup"
+                        aria-label="Режим збережень"
+                        data-testid="save-mode-group"
+                        className="inline-flex p-1 rounded-xl bg-[#0B0D12] border border-white/[0.08] w-full sm:w-fit"
                       >
-                        <FileSearch
-                          className="w-3.5 h-3.5 shrink-0"
-                          aria-hidden="true"
-                        />
-                        <span>Вибрати файл сейву</span>
-                      </button>
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={!isFolderMode}
+                          data-testid="save-mode-file"
+                          onClick={() => handleSaveModeChange('file')}
+                          className={`flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-[12.5px] font-medium transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                            !isFolderMode
+                              ? 'bg-[#E5A93C]/[0.16] text-[#F3C264] border border-[#E5A93C]/45 shadow-[0_0_12px_rgba(229,169,60,0.12)]'
+                              : 'text-[#8B94A6] hover:text-slate-200 border border-transparent'
+                          }`}
+                        >
+                          Один файл
+                        </button>
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={isFolderMode}
+                          data-testid="save-mode-folder"
+                          onClick={() => handleSaveModeChange('folder')}
+                          className={`flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-[12.5px] font-medium transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                            isFolderMode
+                              ? 'bg-[#E5A93C]/[0.16] text-[#F3C264] border border-[#E5A93C]/45 shadow-[0_0_12px_rgba(229,169,60,0.12)]'
+                              : 'text-[#8B94A6] hover:text-slate-200 border border-transparent'
+                          }`}
+                        >
+                          Вся папка
+                        </button>
+                      </div>
+                      {isFolderMode && (
+                        <p
+                          data-testid="folder-mode-helper"
+                          className="text-[11.5px] text-[#8B94A6] leading-snug"
+                        >
+                          Синхронізується, бекапиться й підміняється весь вміст папки сейвів цілком
+                        </p>
+                      )}
                     </div>
+
+                    {!isFolderMode && (
+                      <div className="flex items-center justify-between gap-3 rounded-xl bg-[#181D27]/75 border border-white/[0.07] px-3.5 py-2.5">
+                        <span className="text-[12px] text-[#9AA3B5] leading-snug">
+                          Оберіть існуючий файл сейву, щоб заповнити папку й назву за 1 клік
+                        </span>
+                        <button
+                          type="button"
+                          data-testid="pick-save-file-btn"
+                          onClick={() => void handlePickSaveFile()}
+                          className="px-3 py-1.5 rounded-lg bg-[#E5A93C]/[0.12] hover:bg-[#E5A93C]/[0.2] border border-[#E5A93C]/40 text-[12px] font-medium text-[#F3C264] inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C]"
+                        >
+                          <FileSearch
+                            className="w-3.5 h-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>Вибрати файл сейву</span>
+                        </button>
+                      </div>
+                    )}
 
                     <div>
                       <label
@@ -816,20 +910,42 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                       >
                         Папка сейвів гри <span className="text-[#E5A93C]">*</span>
                       </label>
-                      <input
-                        id={saveDirId}
-                        type="text"
-                        value={values.gameSaveDir}
-                        onChange={(e) =>
-                          updateField('gameSaveDir', e.target.value)
-                        }
-                        placeholder="C:\Users\User\AppData\Roaming\DarkSoulsIII\0110000100000001"
-                        className={`w-full rounded-lg bg-[#0B0D12] border px-3 py-2 text-[13px] font-mono text-slate-100 placeholder:text-[#5B6475] focus:outline-none transition-colors ${
-                          errors.gameSaveDir
-                            ? 'border-rose-500/70 focus:border-rose-400'
-                            : 'border-white/[0.09] focus:border-[#E5A93C]/70'
-                        }`}
-                      />
+                      <div className="flex items-center gap-2">
+                        <input
+                          id={saveDirId}
+                          type="text"
+                          value={values.gameSaveDir}
+                          onChange={(e) =>
+                            updateField('gameSaveDir', e.target.value)
+                          }
+                          placeholder={
+                            isFolderMode
+                              ? 'C:\\Users\\User\\Documents\\My Games\\Skyrim Special Edition\\Saves'
+                              : 'C:\\Users\\User\\AppData\\Roaming\\DarkSoulsIII\\0110000100000001'
+                          }
+                          className={`flex-1 min-w-0 rounded-lg bg-[#0B0D12] border px-3 py-2 text-[13px] font-mono text-slate-100 placeholder:text-[#5B6475] focus:outline-none transition-colors ${
+                            errors.gameSaveDir
+                              ? 'border-rose-500/70 focus:border-rose-400'
+                              : 'border-white/[0.09] focus:border-[#E5A93C]/70'
+                          }`}
+                        />
+                        {isFolderMode && (
+                          <button
+                            type="button"
+                            data-testid="browse-save-dir-btn"
+                            onClick={() => void handleBrowseSaveDir()}
+                            title="Огляд папки сейвів"
+                            aria-label="Обрати папку сейвів гри"
+                            className="px-3 py-2 rounded-lg bg-[#181D27] hover:bg-[#1F2633] border border-white/[0.08] text-[12.5px] font-medium text-slate-200 inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C]"
+                          >
+                            <FolderOpen
+                              className="w-3.5 h-3.5 text-[#E5A93C] shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>Огляд</span>
+                          </button>
+                        )}
+                      </div>
                       {errors.gameSaveDir && (
                         <p className="mt-1 text-[12px] text-rose-400">
                           {errors.gameSaveDir}
@@ -837,34 +953,36 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                       )}
                     </div>
 
-                    <div>
-                      <label
-                        htmlFor={saveFileId}
-                        className="block text-[12.5px] font-medium text-slate-300 mb-1.5"
-                      >
-                        Назва файлу сейву{' '}
-                        <span className="text-[#E5A93C]">*</span>
-                      </label>
-                      <input
-                        id={saveFileId}
-                        type="text"
-                        value={values.saveFileName}
-                        onChange={(e) =>
-                          updateField('saveFileName', e.target.value)
-                        }
-                        placeholder="DS30000.co2"
-                        className={`w-full rounded-lg bg-[#0B0D12] border px-3 py-2 text-[13px] font-mono text-slate-100 placeholder:text-[#5B6475] focus:outline-none transition-colors ${
-                          errors.saveFileName
-                            ? 'border-rose-500/70 focus:border-rose-400'
-                            : 'border-white/[0.09] focus:border-[#E5A93C]/70'
-                        }`}
-                      />
-                      {errors.saveFileName && (
-                        <p className="mt-1 text-[12px] text-rose-400">
-                          {errors.saveFileName}
-                        </p>
-                      )}
-                    </div>
+                    {!isFolderMode && (
+                      <div>
+                        <label
+                          htmlFor={saveFileId}
+                          className="block text-[12.5px] font-medium text-slate-300 mb-1.5"
+                        >
+                          Назва файлу сейву{' '}
+                          <span className="text-[#E5A93C]">*</span>
+                        </label>
+                        <input
+                          id={saveFileId}
+                          type="text"
+                          value={values.saveFileName}
+                          onChange={(e) =>
+                            updateField('saveFileName', e.target.value)
+                          }
+                          placeholder="DS30000.co2"
+                          className={`w-full rounded-lg bg-[#0B0D12] border px-3 py-2 text-[13px] font-mono text-slate-100 placeholder:text-[#5B6475] focus:outline-none transition-colors ${
+                            errors.saveFileName
+                              ? 'border-rose-500/70 focus:border-rose-400'
+                              : 'border-white/[0.09] focus:border-[#E5A93C]/70'
+                          }`}
+                        />
+                        {errors.saveFileName && (
+                          <p className="mt-1 text-[12px] text-rose-400">
+                            {errors.saveFileName}
+                          </p>
+                        )}
+                      </div>
+                    )}
 
                     <div>
                       <label
@@ -920,6 +1038,23 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                           {subfolderPreview}
                         </code>
                       </div>
+                    </div>
+
+                    {/* Cloud Saves Tip */}
+                    <div
+                      data-testid="cloud-saves-tip"
+                      className="rounded-xl bg-[#181D27]/70 border border-white/[0.07] px-3.5 py-2.5 flex items-start gap-2.5"
+                    >
+                      <Info
+                        className="w-4 h-4 text-[#E5A93C]/85 shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                      <p className="text-[12px] text-[#9AA3B5] leading-relaxed">
+                        Порада: для стабільної підміни сейвів краще вимкнути
+                        хмарні збереження (Steam Cloud, Epic Cloud тощо) у
+                        налаштуваннях гри, щоб хмара не перезаписувала локальний
+                        файл.
+                      </p>
                     </div>
                   </div>
                 )}

@@ -1,13 +1,17 @@
 import React, { useEffect, useId, useState } from 'react';
 import {
+  AppWindow,
   ArrowDownToLine,
   CheckCircle2,
   Database,
   FlaskConical,
   FolderCog,
   FolderOpen,
+  Gamepad2,
+  Home,
   Info,
   Keyboard,
+  LayoutGrid,
   Loader2,
   RefreshCw,
   Save,
@@ -19,6 +23,7 @@ import { dialogAdapter } from '../storage/DialogAdapter';
 import type {
   AppSettings,
   BackupLimitOption,
+  StartupViewOption,
   ToastItem,
 } from '../types/bridge';
 import type { UpdaterState } from '../types/updater';
@@ -49,6 +54,16 @@ const KEYBOARD_SHORTCUT_ROWS: Array<{ label: string; keys: string }> = [
   { label: 'Закрити вікно / згорнути меню / очистити пошук', keys: 'Esc' },
 ];
 
+const STARTUP_VIEW_OPTIONS: Array<{
+  value: StartupViewOption;
+  label: string;
+  Icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+}> = [
+  { value: 'hub', label: 'Головна', Icon: Home },
+  { value: 'library', label: 'Ігри', Icon: Gamepad2 },
+  { value: 'apps', label: 'Програми', Icon: AppWindow },
+];
+
 export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
   updaterState,
@@ -68,15 +83,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [maxBackups, setMaxBackups] = useState<BackupLimitOption>(
     settings.maxBackupsPerGame
   );
+  const [startupView, setStartupView] = useState<StartupViewOption>(
+    settings.startupView
+  );
   const [pathError, setPathError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   const storageInputId = useId();
   const backupGroupId = useId();
+  const startupViewGroupId = useId();
 
   useEffect(() => {
     setStorageRootDir(settings.defaultStorageRootDir);
     setMaxBackups(settings.maxBackupsPerGame);
+    setStartupView(settings.startupView);
   }, [settings]);
 
   const handleBrowseDefaultStorage = async () => {
@@ -110,6 +130,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         defaultStorageRootDir: storageRootDir.trim(),
         maxBackupsPerGame: maxBackups,
         librarySort: settings.librarySort,
+        startupView,
         devModeEnabled: settings.devModeEnabled,
       });
     } finally {
@@ -252,6 +273,55 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     }`}
                   >
                     {count}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="h-px bg-white/[0.06]" aria-hidden="true" />
+
+          {/* Startup View Selector */}
+          <div>
+            <div
+              id={startupViewGroupId}
+              className="flex items-center gap-2 text-[13.5px] font-medium text-slate-100 mb-1.5"
+            >
+              <LayoutGrid
+                className="w-4 h-4 text-[#E5A93C]"
+                aria-hidden="true"
+              />
+              <span>Стартовий екран при запуску</span>
+            </div>
+            <p className="text-[12.5px] text-[#8B94A6] mb-3">
+              Оберіть, яке вікно відкриватиметься автоматично під час запуску
+              додатку.
+            </p>
+
+            <div
+              role="radiogroup"
+              aria-labelledby={startupViewGroupId}
+              data-testid="startup-view-group"
+              className="inline-flex flex-wrap items-center p-1 rounded-full bg-[#0B0D12] border border-white/[0.08] gap-1"
+            >
+              {STARTUP_VIEW_OPTIONS.map(({ value, label, Icon }) => {
+                const isSelected = startupView === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    data-testid={`startup-view-${value}`}
+                    onClick={() => setStartupView(value)}
+                    className={`px-4 py-1.5 rounded-full text-[13px] font-medium inline-flex items-center gap-1.5 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                      isSelected
+                        ? 'bg-[#E5A93C]/[0.18] text-[#F3C264] border border-[#E5A93C]/50 shadow-[0_0_12px_rgba(229,169,60,0.12)]'
+                        : 'text-[#8B94A6] border border-transparent hover:text-slate-100 hover:bg-white/[0.05]'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden={true} />
+                    <span>{label}</span>
                   </button>
                 );
               })}

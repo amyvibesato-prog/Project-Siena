@@ -27,6 +27,7 @@ import {
   analyzeGameFolderState,
   formatBytes,
   formatDateTime,
+  formatFileCount,
   shortHash,
 } from '../utils/bridgeEngine';
 import { generateFallbackCover } from '../utils/defaultCovers';
@@ -124,6 +125,7 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
 
   const isApp = game.itemType === 'app';
   const isLauncherOnly = isApp || game.saveBridgeEnabled === false;
+  const isFolderMode = !isLauncherOnly && game.saveMode === 'folder';
   const isMissing = game.isMissing === true;
 
   const effectiveSelectedId = isLauncherOnly
@@ -218,6 +220,19 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
                   />
                   <span className="truncate">{statusMeta.label}</span>
                 </div>
+
+                {isFolderMode && (
+                  <div
+                    data-testid="detail-folder-mode-badge"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#E5A93C]/[0.12] border border-[#E5A93C]/30 text-[11.5px] font-medium text-[#F3C264] backdrop-blur-sm whitespace-nowrap"
+                  >
+                    <FolderOpen
+                      className="w-3 h-3 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>Режим папки</span>
+                  </div>
+                )}
 
                 {folderState === 'modified_by_game' && (
                   <button
@@ -370,6 +385,21 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
                             <span className="mt-0.5 block text-[12px] text-[#8B94A6] tabular-nums truncate">
                               {subtitle}
                             </span>
+                            {isFolderMode && (
+                              <span
+                                data-testid={`profile-folder-meta-${profile.id}`}
+                                className="mt-1 block text-[11px] font-mono text-[#7C869A] tabular-nums truncate"
+                              >
+                                {formatFileCount(
+                                  profile.fileCount ?? (profile.fileHash ? 1 : 0)
+                                )}
+                                {' • '}
+                                {formatBytes(profile.fileSizeBytes)}
+                                {profile.fileHash
+                                  ? ` • ${shortHash(profile.fileHash)}`
+                                  : ''}
+                              </span>
+                            )}
                           </div>
                         </button>
 
@@ -533,6 +563,14 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
                   {gameFolderFile ? (
                     <>
                       <span className="truncate">
+                        {isFolderMode && (
+                          <>
+                            <span className="text-slate-200">
+                              {formatFileCount(gameFolderFile.fileCount ?? 1)}
+                            </span>
+                            {' • '}
+                          </>
+                        )}
                         SHA:{' '}
                         <span className="text-[#E5A93C]">
                           {shortHash(gameFolderFile.fileHash)}
@@ -544,7 +582,11 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
                       </span>
                     </>
                   ) : (
-                    <span>Папка гри порожня (немає файлу)</span>
+                    <span>
+                      {isFolderMode
+                        ? 'Папка сейвів порожня (0 файлів)'
+                        : 'Папка гри порожня (немає файлу)'}
+                    </span>
                   )}
                 </div>
               )}
@@ -572,7 +614,11 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
                         className="w-3.5 h-3.5 text-[#E5A93C]"
                         aria-hidden="true"
                       />
-                      <span>Підкласти чужий файл</span>
+                      <span>
+                        {isFolderMode
+                          ? 'Підкласти чужі файли'
+                          : 'Підкласти чужий файл'}
+                      </span>
                     </button>
                   </>
                 )}

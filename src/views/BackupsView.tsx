@@ -4,6 +4,7 @@ import type { BackupReason, GameProject, SaveBackup } from '../types/bridge';
 import {
   formatBytes,
   formatDateTime,
+  formatFileCount,
   shortHash,
 } from '../utils/bridgeEngine';
 
@@ -202,6 +203,14 @@ export const BackupsView: React.FC<BackupsViewProps> = ({
 
                     <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[12px] text-[#8B94A6] font-mono tabular-nums">
                       <span>{backup.fileName}</span>
+                      {typeof backup.fileCount === 'number' && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-slate-300">
+                            {formatFileCount(backup.fileCount)}
+                          </span>
+                        </>
+                      )}
                       <span aria-hidden="true">·</span>
                       <span>{formatBytes(backup.fileSizeBytes)}</span>
                       <span aria-hidden="true">·</span>

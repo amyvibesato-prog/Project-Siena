@@ -1,3 +1,5 @@
+import type { SaveMode } from '../types/bridge';
+
 const CYRILLIC_TO_LATIN: Record<string, string> = {
   а: 'a',
   б: 'b',
@@ -67,13 +69,20 @@ export function toSafeSlug(input: string, fallback = 'item'): string {
 
 /**
  * Builds the live preview path for where a game's profile folders will live
- * on Windows: `<storageRoot>\<gameSlug>\profiles\`
+ * on Windows:
+ * - file mode: `<storageRoot>\<gameSlug>\profiles\`
+ * - folder mode: `<storageRoot>\<gameSlug>\profiles\<profile>\*`
  */
 export function buildProfileStoragePreview(
   storageRootDir: string,
-  gameName: string
+  gameName: string,
+  saveMode: SaveMode = 'file'
 ): string {
-  const cleanRoot = storageRootDir.trim().replace(/[\\/]+$/, '') || 'D:\\Games\\ProjectSiena';
+  const cleanRoot =
+    storageRootDir.trim().replace(/[\\/]+$/, '') || 'D:\\Games\\ProjectSiena';
   const gameSlug = toSafeSlug(gameName, 'new-game');
+  if (saveMode === 'folder') {
+    return `${cleanRoot}\\${gameSlug}\\profiles\\<profile>\\*`;
+  }
   return `${cleanRoot}\\${gameSlug}\\profiles\\`;
 }
