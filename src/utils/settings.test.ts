@@ -21,7 +21,7 @@ test('normalizeAppSettings falls back cleanly to defaults for missing or invalid
   );
 });
 
-test('normalizeAppSettings trims valid storage path and preserves backup counts, sort order, startupView, and devModeEnabled', () => {
+test('normalizeAppSettings trims valid storage path and preserves backup counts, sort order, startupView, startupCategoryId, devModeEnabled, and overlay settings', () => {
   assert.deepEqual(
     normalizeAppSettings({
       defaultStorageRootDir: '  E:\\Vault\\Siena  ',
@@ -29,19 +29,106 @@ test('normalizeAppSettings trims valid storage path and preserves backup counts,
       librarySort: 'name',
       startupView: 'apps',
       devModeEnabled: true,
+      overlayEnabled: true,
+      overlayShortcut: 'Ctrl+Shift+Space',
+      overlayLeftCategoryIds: ['__games__', 'cat-1', '__games__'],
+      overlayRightCategoryIds: ['  __apps__  ', ''],
+      builtInCategoryCovers: {
+        games: '  data:image/png;base64,AAA  ',
+        apps: '   ',
+      },
+      directOverlayEnabled: true,
+      directOverlayShortcut: 'Alt+KeyW',
+      directOverlaySourceType: 'custom_list',
+      directOverlayCategoryId: '  cat-work  ',
+      directOverlayCustomItemIds: ['item-2', 'item-1', 'item-2', '  '],
+      directOverlayPlacement: 'bottom',
+      directOverlayShowSearch: true,
+      directOverlaySearchPosition: 'center',
+      directOverlayColumns: 4,
+      directOverlayRows: 2,
+      directOverlayTileSize: 120,
+      directOverlayShowLabels: false,
     }),
     {
       defaultStorageRootDir: 'E:\\Vault\\Siena',
       maxBackupsPerGame: 10,
       librarySort: 'name',
       startupView: 'apps',
+      startupCategoryId: null,
       devModeEnabled: true,
+      overlayEnabled: true,
+      overlayShortcut: 'Ctrl+Shift+Space',
+      overlayLeftCategoryIds: ['__games__', 'cat-1'],
+      overlayRightCategoryIds: ['__apps__'],
+      builtInCategoryCovers: {
+        games: 'data:image/png;base64,AAA',
+        apps: null,
+      },
+      directOverlayEnabled: true,
+      directOverlayShortcut: 'Alt+KeyW',
+      directOverlaySourceType: 'custom_list',
+      directOverlayCategoryId: 'cat-work',
+      directOverlayCustomItemIds: ['item-2', 'item-1'],
+      directOverlayPlacement: 'bottom',
+      directOverlayShowSearch: true,
+      directOverlaySearchPosition: 'center',
+      directOverlayColumns: 4,
+      directOverlayRows: 2,
+      directOverlayTileSize: 120,
+      directOverlayShowLabels: false,
     }
   );
 
   assert.equal(
     normalizeAppSettings({ startupView: 'library' }).startupView,
     'library'
+  );
+
+  assert.deepEqual(
+    normalizeAppSettings({
+      startupView: 'categories',
+      startupCategoryId: '  cat-coop  ',
+    }),
+    {
+      ...DEFAULT_APP_SETTINGS,
+      startupView: 'categories',
+      startupCategoryId: 'cat-coop',
+    }
+  );
+
+  // startupCategoryId is cleared when startupView is not 'categories'
+  assert.equal(
+    normalizeAppSettings({
+      startupView: 'hub',
+      startupCategoryId: 'cat-coop',
+    }).startupCategoryId,
+    null
+  );
+
+  // Invalid directOverlay enum and numeric values fall back / clamp safely
+  const sanitizedDirect = normalizeAppSettings({
+    directOverlaySourceType: 'invalid' as never,
+    directOverlayPlacement: 'diagonal' as never,
+    directOverlaySearchPosition: 'left' as never,
+    directOverlayShortcut: 'not-valid',
+    directOverlayCategoryId: '   ',
+    directOverlayColumns: 99,
+    directOverlayRows: -5,
+    directOverlayTileSize: 10,
+  });
+  assert.equal(sanitizedDirect.directOverlaySourceType, 'category');
+  assert.equal(sanitizedDirect.directOverlayPlacement, 'left');
+  assert.equal(sanitizedDirect.directOverlaySearchPosition, 'top-center');
+  assert.equal(sanitizedDirect.directOverlayShortcut, 'Alt+KeyQ');
+  assert.equal(sanitizedDirect.directOverlayCategoryId, '__games__');
+  assert.equal(sanitizedDirect.directOverlayColumns, 12);
+  assert.equal(sanitizedDirect.directOverlayRows, 0);
+  assert.equal(sanitizedDirect.directOverlayTileSize, 56);
+
+  assert.equal(
+    normalizeAppSettings({ directOverlayTileSize: 999 }).directOverlayTileSize,
+    144
   );
 
   // Backward compatibility: persisted settings without newer fields default safely
@@ -51,9 +138,39 @@ test('normalizeAppSettings trims valid storage path and preserves backup counts,
   });
   assert.equal(legacyNormalized.librarySort, 'recent');
   assert.equal(legacyNormalized.startupView, 'hub');
+  assert.equal(legacyNormalized.startupCategoryId, null);
   assert.equal(legacyNormalized.devModeEnabled, false);
+  assert.equal(legacyNormalized.overlayEnabled, false);
+  assert.equal(legacyNormalized.overlayShortcut, 'Alt+Space');
+  assert.deepEqual(legacyNormalized.overlayLeftCategoryIds, ['__games__']);
+  assert.deepEqual(legacyNormalized.overlayRightCategoryIds, ['__apps__']);
+  assert.deepEqual(legacyNormalized.builtInCategoryCovers, {
+    games: null,
+    apps: null,
+  });
+  assert.equal(legacyNormalized.directOverlayEnabled, false);
+  assert.equal(legacyNormalized.directOverlayShortcut, 'Alt+KeyQ');
+  assert.equal(legacyNormalized.directOverlaySourceType, 'category');
+  assert.equal(legacyNormalized.directOverlayCategoryId, '__games__');
+  assert.deepEqual(legacyNormalized.directOverlayCustomItemIds, []);
+  assert.equal(legacyNormalized.directOverlayPlacement, 'left');
+  assert.equal(legacyNormalized.directOverlayShowSearch, false);
+  assert.equal(legacyNormalized.directOverlaySearchPosition, 'top-center');
+  assert.equal(legacyNormalized.directOverlayColumns, 0);
+  assert.equal(legacyNormalized.directOverlayRows, 0);
+  assert.equal(legacyNormalized.directOverlayTileSize, 96);
+  assert.equal(legacyNormalized.directOverlayShowLabels, true);
   assert.equal(DEFAULT_APP_SETTINGS.startupView, 'hub');
+  assert.equal(DEFAULT_APP_SETTINGS.startupCategoryId, null);
   assert.equal(DEFAULT_APP_SETTINGS.devModeEnabled, false);
+  assert.equal(DEFAULT_APP_SETTINGS.overlayEnabled, false);
+  assert.equal(DEFAULT_APP_SETTINGS.overlayShortcut, 'Alt+Space');
+  assert.equal(DEFAULT_APP_SETTINGS.directOverlayEnabled, false);
+  assert.equal(DEFAULT_APP_SETTINGS.directOverlayShortcut, 'Alt+KeyQ');
+  assert.equal(DEFAULT_APP_SETTINGS.directOverlayColumns, 0);
+  assert.equal(DEFAULT_APP_SETTINGS.directOverlayRows, 0);
+  assert.equal(DEFAULT_APP_SETTINGS.directOverlayTileSize, 96);
+  assert.equal(DEFAULT_APP_SETTINGS.directOverlayShowLabels, true);
 });
 
 test('validateSettingsPath rejects empty path and accepts non-empty Windows path', () => {

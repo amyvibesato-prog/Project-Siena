@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
+  Check,
+  ChevronDown,
   FileSearch,
+  FolderKanban,
   FolderOpen,
   ImagePlus,
   Info,
@@ -13,6 +16,7 @@ import {
 import { coverLookupAdapter } from '../storage/CoverLookupAdapter';
 import { dialogAdapter } from '../storage/DialogAdapter';
 import type {
+  CustomCategory,
   GameFormValues,
   GameProject,
   LibraryItemType,
@@ -30,6 +34,7 @@ export interface GameFormPrefillDraft {
   name: string;
   saveBridgeEnabled: boolean;
   autoLookupCover?: boolean;
+  categoryId?: string | null;
 }
 
 interface GameFormModalProps {
@@ -38,6 +43,8 @@ interface GameFormModalProps {
   itemType?: LibraryItemType;
   initialGame: GameProject | null;
   prefillDraft?: GameFormPrefillDraft | null;
+  categories?: CustomCategory[];
+  defaultCategoryId?: string | null;
   defaultStorageRootDir?: string;
   onClose: () => void;
   onSubmit: (values: GameFormValues) => Promise<void>;
@@ -52,13 +59,15 @@ function buildInitialValues(
   game: GameProject | null,
   itemType: LibraryItemType,
   defaultStorageRootDir: string,
-  prefillDraft?: GameFormPrefillDraft | null
+  prefillDraft?: GameFormPrefillDraft | null,
+  defaultCategoryId?: string | null
 ): GameFormValues {
   if (!game) {
     const isApp = itemType === 'app';
     return {
       name: prefillDraft?.name ?? '',
       itemType,
+      categoryId: prefillDraft?.categoryId ?? defaultCategoryId ?? null,
       coverDataUrl: null,
       gameSaveDir: '',
       saveFileName: '',
@@ -73,6 +82,7 @@ function buildInitialValues(
   return {
     name: game.name,
     itemType: effectiveType,
+    categoryId: game.categoryId ?? null,
     coverDataUrl: game.coverDataUrl,
     gameSaveDir: effectiveType === 'app' ? '' : game.gameSaveDir,
     saveFileName: effectiveType === 'app' ? '' : game.saveFileName,
@@ -96,6 +106,8 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
   itemType = 'game',
   initialGame,
   prefillDraft = null,
+  categories = [],
+  defaultCategoryId = null,
   defaultStorageRootDir = DEFAULT_STORAGE_ROOT,
   onClose,
   onSubmit,
@@ -115,7 +127,8 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
       mode === 'edit' ? initialGame : null,
       effectiveItemType,
       defaultStorageRootDir,
-      mode === 'create' ? prefillDraft : null
+      mode === 'create' ? prefillDraft : null,
+      defaultCategoryId
     )
   );
   const [errors, setErrors] = useState<GameFormErrors>({});
@@ -128,9 +141,11 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
   );
   const [isSearchingCovers, setIsSearchingCovers] = useState(false);
   const [coverLookupEmpty, setCoverLookupEmpty] = useState(false);
+  const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const categoryDropdownRef = useRef<HTMLDivElement | null>(null);
   const searchRequestSeqRef = useRef(0);
   const titleId = useId();
   const nameId = useId();
@@ -139,6 +154,7 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
   const storageRootId = useId();
   const launchTargetId = useId();
   const bridgeToggleId = useId();
+  const categoryIdFieldId = useId();
 
   const runCoverSearch = useCallback(async (query: string) => {
     const cleanQuery = query.trim();
@@ -174,7 +190,8 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
           mode === 'edit' ? initialGame : null,
           effectiveItemType,
           defaultStorageRootDir,
-          activeDraft
+          activeDraft,
+          defaultCategoryId
         )
       );
       setErrors({});
@@ -185,6 +202,7 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
       setSelectedCandidateId(null);
       setIsSearchingCovers(false);
       setCoverLookupEmpty(false);
+      setIsCategoryDropdownOpen(false);
 
       if (
         !isAppMode &&
@@ -205,6 +223,7 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
     isAppMode,
     initialGame,
     prefillDraft,
+    defaultCategoryId,
     defaultStorageRootDir,
     runCoverSearch,
   ]);
@@ -277,6 +296,20 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
     window.addEventListener('paste', handlePaste);
     return () => window.removeEventListener('paste', handlePaste);
   }, [isOpen, loadImageFileAsCover]);
+
+  useEffect(() => {
+    if (!isCategoryDropdownOpen) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      if (
+        categoryDropdownRef.current &&
+        !categoryDropdownRef.current.contains(e.target as Node)
+      ) {
+        setIsCategoryDropdownOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [isCategoryDropdownOpen]);
 
 
 
@@ -472,6 +505,7 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
       await onSubmit({
         name: values.name.trim(),
         itemType: effectiveItemType,
+        categoryId: values.categoryId ?? null,
         coverDataUrl: values.coverDataUrl,
         gameSaveDir: bridgeOn ? values.gameSaveDir.trim() : '',
         saveFileName:
@@ -489,6 +523,9 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
       setIsSubmitting(false);
     }
   };
+
+  const selectedCategoryObj =
+    categories.find((cat) => cat.id === values.categoryId) ?? null;
 
   const previewCoverSrc =
     values.coverDataUrl ?? generateFallbackCover(values.name, effectiveItemType);
@@ -788,6 +825,115 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                     <p className="mt-1 text-[12px] text-rose-400">
                       {errors.launchTarget}
                     </p>
+                  )}
+                </div>
+
+                {/* Optional Custom Category Picker (Custom React Dropdown — No Native select) */}
+                <div ref={categoryDropdownRef} className="relative">
+                  <label
+                    htmlFor={categoryIdFieldId}
+                    className="block text-[12.5px] font-medium text-slate-300 mb-1.5"
+                  >
+                    Категорія
+                  </label>
+                  <button
+                    id={categoryIdFieldId}
+                    type="button"
+                    data-testid="game-form-category-trigger"
+                    aria-haspopup="listbox"
+                    aria-expanded={isCategoryDropdownOpen}
+                    onClick={() =>
+                      setIsCategoryDropdownOpen((prev) => !prev)
+                    }
+                    className="w-full rounded-lg bg-[#0B0D12] border border-white/[0.09] hover:border-white/[0.18] focus:border-[#E5A93C]/70 px-3 py-2 text-[13px] text-slate-100 flex items-center justify-between gap-2 transition-colors focus:outline-none"
+                  >
+                    <span className="flex items-center gap-2 min-w-0 truncate">
+                      <FolderKanban
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          selectedCategoryObj
+                            ? 'text-[#E5A93C]'
+                            : 'text-[#8B94A6]'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span
+                        className={`truncate ${
+                          selectedCategoryObj
+                            ? 'text-slate-100'
+                            : 'text-[#9AA3B5]'
+                        }`}
+                      >
+                        {selectedCategoryObj
+                          ? selectedCategoryObj.name
+                          : 'Без категорії'}
+                      </span>
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-[#8B94A6] shrink-0 transition-transform duration-150 ${
+                        isCategoryDropdownOpen ? 'rotate-180' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+
+                  {isCategoryDropdownOpen && (
+                    <div
+                      role="listbox"
+                      aria-label="Вибір категорії"
+                      data-testid="game-form-category-menu"
+                      className="absolute left-0 right-0 mt-1.5 z-30 max-h-48 overflow-y-auto rounded-xl bg-[#131720] border border-white/[0.12] shadow-[0_18px_40px_rgba(0,0,0,0.7)] p-1"
+                    >
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={!selectedCategoryObj}
+                        data-testid="category-option-none"
+                        onClick={() => {
+                          updateField('categoryId', null);
+                          setIsCategoryDropdownOpen(false);
+                        }}
+                        className={`w-full px-3 py-2 rounded-lg text-left text-[13px] flex items-center justify-between gap-2 transition-colors ${
+                          !selectedCategoryObj
+                            ? 'bg-[#E5A93C]/[0.14] text-[#F3C264]'
+                            : 'text-slate-300 hover:bg-white/[0.06]'
+                        }`}
+                      >
+                        <span>Без категорії</span>
+                        {!selectedCategoryObj && (
+                          <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        )}
+                      </button>
+
+                      {categories.map((cat) => {
+                        const isPicked = selectedCategoryObj?.id === cat.id;
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            role="option"
+                            aria-selected={isPicked}
+                            data-testid={`category-option-${cat.id}`}
+                            onClick={() => {
+                              updateField('categoryId', cat.id);
+                              setIsCategoryDropdownOpen(false);
+                            }}
+                            className={`w-full px-3 py-2 rounded-lg text-left text-[13px] flex items-center justify-between gap-2 transition-colors ${
+                              isPicked
+                                ? 'bg-[#E5A93C]/[0.14] text-[#F3C264]'
+                                : 'text-slate-200 hover:bg-white/[0.06]'
+                            }`}
+                          >
+                            <span className="truncate">{cat.name}</span>
+                            {isPicked && (
+                              <Check
+                                className="w-3.5 h-3.5 shrink-0"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
                   )}
                 </div>
 

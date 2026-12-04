@@ -235,3 +235,46 @@ test('resolveKeyboardShortcut handles Digit1/Digit2 on Startup Hub and Ctrl+Ente
   );
 });
 
+test('resolveKeyboardShortcut handles Escape, Ctrl+Enter, and Digit1..9 inside an open category', () => {
+  const openCategoryContext: ShortcutContext = {
+    ...baseContext,
+    activeView: 'categories',
+    hasActiveCategory: true,
+  };
+
+  assert.deepEqual(
+    resolveKeyboardShortcut(
+      { code: 'Escape', ctrlKey: false, metaKey: false, altKey: false },
+      openCategoryContext
+    ),
+    { type: 'escape' }
+  );
+
+  // Escape on Categories overview (no active category) does nothing
+  assert.equal(
+    resolveKeyboardShortcut(
+      { code: 'Escape', ctrlKey: false, metaKey: false, altKey: false },
+      { ...baseContext, activeView: 'categories', hasActiveCategory: false }
+    ),
+    null
+  );
+
+  // Ctrl+Enter launches selected item inside open category
+  assert.deepEqual(
+    resolveKeyboardShortcut(
+      { code: 'Enter', ctrlKey: true, metaKey: false, altKey: false },
+      openCategoryContext
+    ),
+    { type: 'launch_game' }
+  );
+
+  // Digit1 selects profile inside open category when profileCount > 0
+  assert.deepEqual(
+    resolveKeyboardShortcut(
+      { code: 'Digit1', ctrlKey: false, metaKey: false, altKey: false },
+      openCategoryContext
+    ),
+    { type: 'select_profile', index: 0 }
+  );
+});
+

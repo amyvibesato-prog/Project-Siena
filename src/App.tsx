@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CategoryFormModal,
+  type CategoryFormValues,
+} from './components/CategoryFormModal';
 import { ConfirmModal } from './components/ConfirmModal';
 import { ConflictResolutionModal } from './components/ConflictResolutionModal';
 import { DeleteGameModal } from './components/DeleteGameModal';
@@ -27,11 +31,13 @@ import type {
   AppSettings,
   AppView,
   BridgeLogEntry,
+  CustomCategory,
   DeleteGameOptions,
   GameFormValues,
   GameProject,
   LibraryItemType,
   LibrarySortOrder,
+  OverlayModeVariant,
   SaveBackup,
   SaveMode,
   SaveProfile,
@@ -47,6 +53,10 @@ import {
   formatFileCount,
   shortHash,
 } from './utils/bridgeEngine';
+import {
+  BUILTIN_GAMES_CATEGORY_ID,
+  matchesOverlayShortcut,
+} from './utils/overlay';
 import { DEFAULT_APP_SETTINGS, sortGames } from './utils/settings';
 import {
   isEditableElement,
@@ -54,14 +64,39 @@ import {
 } from './utils/shortcuts';
 import { toSafeSlug } from './utils/slug';
 import { BackupsView } from './views/BackupsView';
+import { CategoriesView } from './views/CategoriesView';
+import { DirectDockOverlayView } from './views/DirectDockOverlayView';
 import { LogsView } from './views/LogsView';
-import { SettingsView } from './views/SettingsView';
+import { QuickOverlayView } from './views/QuickOverlayView';
+import {
+  type OverlaySettingsPatch,
+  SettingsView,
+} from './views/SettingsView';
 import { StartHubView } from './views/StartHubView';
+
+function detectStandaloneOverlayVariant(): OverlayModeVariant | null {
+  if (typeof window === 'undefined') return null;
+  const bridge = window.sienaDesktop?.overlay;
+  const params = new URLSearchParams(window.location.search);
+  const variantParam = params.get('variant');
+
+  if (bridge?.isOverlayWindow) {
+    if (bridge.overlayVariant === 'direct_dock' || variantParam === 'direct') {
+      return 'direct_dock';
+    }
+    return 'vertical_line';
+  }
+  if (params.get('mode') === 'overlay') {
+    return variantParam === 'direct' ? 'direct_dock' : 'vertical_line';
+  }
+  return null;
+}
 
 type ConfirmDialogState =
   | { type: 'delete_profile'; game: GameProject; profile: SaveProfile }
   | { type: 'restore_backup'; backup: SaveBackup }
   | { type: 'delete_backup'; backup: SaveBackup }
+  | { type: 'delete_category'; category: CustomCategory }
   | { type: 'clear_logs' }
   | null;
 
@@ -74,6 +109,7 @@ interface PendingConflictState {
 
 export default function App() {
   const [games, setGames] = useState<GameProject[]>([]);
+  const [categories, setCategories] = useState<CustomCategory[]>([]);
   const [profilesByGameId, setProfilesByGameId] = useState<
     Record<string, SaveProfile[]>
   >({});
@@ -84,6 +120,10 @@ export default function App() {
   const [logs, setLogs] = useState<BridgeLogEntry[]>([]);
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
   const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
+  const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
+  const [selectedCategoryItemId, setSelectedCategoryItemId] = useState<
+    string | null
+  >(null);
   const [selectedProfileByGame, setSelectedProfileByGame] = useState<
     Record<string, string>
   >({});
@@ -97,6 +137,11 @@ export default function App() {
 
   const [activeView, setActiveView] = useState<AppView>('hub');
   const [islandExpanded, setIslandExpanded] = useState(false);
+  const [standaloneOverlayVariant, setStandaloneOverlayVariant] =
+    useState<OverlayModeVariant | null>(detectStandaloneOverlayVariant);
+  const isStandaloneOverlay = standaloneOverlayVariant !== null;
+  const [activeOverlayMode, setActiveOverlayMode] =
+    useState<OverlayModeVariant | null>(null);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
   const [updaterState, setUpdaterState] = useState<UpdaterState>(
     WEB_UNSUPPORTED_UPDATER_STATE
@@ -106,8 +151,15 @@ export default function App() {
     null
   );
   const [formItemType, setFormItemType] = useState<LibraryItemType>('game');
+  const [formEditingItemId, setFormEditingItemId] = useState<string | null>(
+    null
+  );
   const [formPrefillDraft, setFormPrefillDraft] =
     useState<GameFormPrefillDraft | null>(null);
+  const [categoryModalState, setCategoryModalState] = useState<{
+    mode: 'create' | 'edit';
+    category: CustomCategory | null;
+  } | null>(null);
   const [profileModalState, setProfileModalState] = useState<{
     mode: 'create' | 'rename';
     profile: SaveProfile | null;
@@ -147,11 +199,13 @@ export default function App() {
   }, []);
 
   const loadAllLibraryData = useCallback(async (activeSettings: AppSettings) => {
-    const [loadedGames, loadedBackups, loadedLogs] = await Promise.all([
-      bridgeAdapter.listGames(),
-      bridgeAdapter.listBackups(),
-      bridgeAdapter.listLogs(),
-    ]);
+    const [loadedGames, loadedCategories, loadedBackups, loadedLogs] =
+      await Promise.all([
+        bridgeAdapter.listGames(),
+        bridgeAdapter.listCategories(),
+        bridgeAdapter.listBackups(),
+        bridgeAdapter.listLogs(),
+      ]);
 
     const groupedProfiles: Record<string, SaveProfile[]> = {};
     const folderFiles: Record<string, VirtualSaveFile | null> = {};
@@ -190,6 +244,7 @@ export default function App() {
 
     return {
       checkedGames,
+      loadedCategories,
       groupedProfiles,
       folderFiles,
       loadedBackups,
@@ -202,6 +257,7 @@ export default function App() {
   const applyLibrarySnapshot = useCallback(
     (snapshot: Awaited<ReturnType<typeof loadAllLibraryData>>) => {
       setGames(snapshot.checkedGames);
+      setCategories(snapshot.loadedCategories);
       setProfilesByGameId(snapshot.groupedProfiles);
       setGameFolderFilesByGameId(snapshot.folderFiles);
       setBackups(snapshot.loadedBackups);
@@ -215,6 +271,11 @@ export default function App() {
         prev && snapshot.sortedApps.some((item) => item.id === prev)
           ? prev
           : (snapshot.sortedApps[0]?.id ?? null)
+      );
+      setActiveCategoryId((prev) =>
+        prev && snapshot.loadedCategories.some((cat) => cat.id === prev)
+          ? prev
+          : null
       );
     },
     []
@@ -242,6 +303,32 @@ export default function App() {
         if (!active) return;
 
         applyLibrarySnapshot(snapshot);
+
+        if (
+          loadedSettings.startupView === 'categories' &&
+          loadedSettings.startupCategoryId &&
+          snapshot.loadedCategories.some(
+            (cat) => cat.id === loadedSettings.startupCategoryId
+          )
+        ) {
+          const initialCategoryItems = sortGames(
+            snapshot.checkedGames.filter(
+              (item) => item.categoryId === loadedSettings.startupCategoryId
+            ),
+            loadedSettings.librarySort
+          );
+          setActiveCategoryId(loadedSettings.startupCategoryId);
+          setSelectedCategoryItemId(initialCategoryItems[0]?.id ?? null);
+        }
+
+        void window.sienaDesktop?.overlay?.updateOverlayShortcut?.(
+          loadedSettings.overlayShortcut,
+          loadedSettings.overlayEnabled
+        );
+        void window.sienaDesktop?.overlay?.updateDirectOverlayShortcut?.(
+          loadedSettings.directOverlayShortcut,
+          loadedSettings.directOverlayEnabled
+        );
       } catch (err) {
         if (active) {
           pushToast(formatBridgeError(err), 'error');
@@ -258,6 +345,18 @@ export default function App() {
       active = false;
     };
   }, [applyLibrarySnapshot, loadAllLibraryData, pushToast]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (isStandaloneOverlay) {
+      document.documentElement.classList.add('siena-transparent-overlay');
+    } else {
+      document.documentElement.classList.remove('siena-transparent-overlay');
+    }
+    return () => {
+      document.documentElement.classList.remove('siena-transparent-overlay');
+    };
+  }, [isStandaloneOverlay]);
 
   // Hydrate & subscribe to desktop auto-updater bridge (Electron IPC or Web fallback)
   useEffect(() => {
@@ -313,6 +412,33 @@ export default function App() {
     return sortGames(matched, settings.librarySort);
   }, [appsOnly, searchQuery, settings.librarySort]);
 
+  const activeCategory = useMemo(
+    () =>
+      activeCategoryId
+        ? categories.find((cat) => cat.id === activeCategoryId) ?? null
+        : null,
+    [categories, activeCategoryId]
+  );
+
+  const isInsideCategoryView =
+    activeView === 'categories' && activeCategory !== null;
+
+  const categoryItems = useMemo(
+    () =>
+      activeCategory
+        ? games.filter((item) => item.categoryId === activeCategory.id)
+        : [],
+    [games, activeCategory]
+  );
+
+  const filteredCategoryItems = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    const matched = query
+      ? categoryItems.filter((item) => item.name.toLowerCase().includes(query))
+      : categoryItems;
+    return sortGames(matched, settings.librarySort);
+  }, [categoryItems, searchQuery, settings.librarySort]);
+
   const selectedGame = useMemo(
     () => gamesOnly.find((g) => g.id === selectedGameId) ?? null,
     [gamesOnly, selectedGameId]
@@ -323,11 +449,49 @@ export default function App() {
     [appsOnly, selectedAppId]
   );
 
-  const activeSelectedItem = activeView === 'apps' ? selectedApp : selectedGame;
-  const formEditingItem = formItemType === 'app' ? selectedApp : selectedGame;
+  const selectedCategoryItem = useMemo(() => {
+    if (!activeCategory) return null;
+    if (selectedCategoryItemId) {
+      const explicit = categoryItems.find(
+        (item) => item.id === selectedCategoryItemId
+      );
+      if (explicit) return explicit;
+    }
+    return filteredCategoryItems[0] ?? categoryItems[0] ?? null;
+  }, [
+    activeCategory,
+    categoryItems,
+    filteredCategoryItems,
+    selectedCategoryItemId,
+  ]);
+
+  const activeSelectedItem =
+    activeView === 'apps'
+      ? selectedApp
+      : activeView === 'categories'
+        ? selectedCategoryItem
+        : selectedGame;
+
+  const activeDetailGame =
+    activeSelectedItem && activeSelectedItem.itemType !== 'app'
+      ? activeSelectedItem
+      : null;
+
+  const formEditingItem = useMemo(() => {
+    if (formModalMode !== 'edit') return null;
+    if (formEditingItemId) {
+      return games.find((item) => item.id === formEditingItemId) ?? null;
+    }
+    return formItemType === 'app' ? selectedApp : selectedGame;
+  }, [formModalMode, formEditingItemId, games, formItemType, selectedApp, selectedGame]);
 
   const handleSelectView = useCallback((view: AppView) => {
     setIslandExpanded(false);
+    if (view === 'categories') {
+      setActiveCategoryId(null);
+      setSelectedCategoryItemId(null);
+      setSearchQuery('');
+    }
     setActiveView((prev) => {
       if (prev !== view) {
         setSearchQuery('');
@@ -336,33 +500,92 @@ export default function App() {
     });
   }, []);
 
-  const selectedGameProfiles = useMemo(
-    () => (selectedGame ? profilesByGameId[selectedGame.id] ?? [] : []),
-    [selectedGame, profilesByGameId]
+  const handleOpenCategory = useCallback(
+    (categoryId: string) => {
+      setIslandExpanded(false);
+      setSearchQuery('');
+      setActiveCategoryId(categoryId);
+      const matching = sortGames(
+        games.filter((item) => item.categoryId === categoryId),
+        settings.librarySort
+      );
+      setSelectedCategoryItemId(matching[0]?.id ?? null);
+    },
+    [games, settings.librarySort]
   );
 
-  const selectedGameFolderFile = useMemo(
+  const handleBackToCategories = useCallback(() => {
+    setActiveCategoryId(null);
+    setSelectedCategoryItemId(null);
+    setSearchQuery('');
+  }, []);
+
+  const activeDetailProfiles = useMemo(
     () =>
-      selectedGame ? gameFolderFilesByGameId[selectedGame.id] ?? null : null,
-    [selectedGame, gameFolderFilesByGameId]
+      activeDetailGame ? profilesByGameId[activeDetailGame.id] ?? [] : [],
+    [activeDetailGame, profilesByGameId]
+  );
+
+  const activeDetailFolderFile = useMemo(
+    () =>
+      activeDetailGame
+        ? gameFolderFilesByGameId[activeDetailGame.id] ?? null
+        : null,
+    [activeDetailGame, gameFolderFilesByGameId]
   );
 
   const selectedProfileId = useMemo(() => {
-    if (!selectedGame) return null;
+    if (!activeDetailGame) return null;
     return (
-      selectedProfileByGame[selectedGame.id] ??
-      selectedGame.activeProfileId ??
-      selectedGameProfiles[0]?.id ??
+      selectedProfileByGame[activeDetailGame.id] ??
+      activeDetailGame.activeProfileId ??
+      activeDetailProfiles[0]?.id ??
       null
     );
-  }, [selectedGame, selectedProfileByGame, selectedGameProfiles]);
+  }, [activeDetailGame, selectedProfileByGame, activeDetailProfiles]);
 
   const handleSelectProfile = (profileId: string) => {
-    if (!selectedGame) return;
+    if (!activeDetailGame) return;
     setSelectedProfileByGame((prev) => ({
       ...prev,
-      [selectedGame.id]: profileId,
+      [activeDetailGame.id]: profileId,
     }));
+  };
+
+  // --- Custom Categories CRUD ---
+  const handleSaveCategory = async (values: CategoryFormValues) => {
+    const now = Date.now();
+    if (categoryModalState?.mode === 'edit' && categoryModalState.category) {
+      const updatedCategory: CustomCategory = {
+        ...categoryModalState.category,
+        name: values.name,
+        slug: toSafeSlug(values.name, categoryModalState.category.slug),
+        defaultItemType: values.defaultItemType,
+        coverDataUrl: values.coverDataUrl,
+        updatedAt: now,
+      };
+      const saved = await bridgeAdapter.saveCategory(updatedCategory);
+      setCategories((prev) =>
+        prev.map((cat) => (cat.id === saved.id ? saved : cat))
+      );
+      setCategoryModalState(null);
+      pushToast(`Категорію «${saved.name}» оновлено`, 'success');
+      return;
+    }
+
+    const newCategory: CustomCategory = {
+      id: `cat-${now}-${Math.random().toString(36).slice(2, 6)}`,
+      slug: toSafeSlug(values.name, 'category'),
+      name: values.name,
+      defaultItemType: values.defaultItemType,
+      coverDataUrl: values.coverDataUrl,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const saved = await bridgeAdapter.saveCategory(newCategory);
+    setCategories((prev) => [...prev, saved]);
+    setCategoryModalState(null);
+    pushToast(`Категорію «${saved.name}» створено`, 'success');
   };
 
   // --- Game / App CRUD ---
@@ -371,6 +594,7 @@ export default function App() {
     const resolvedItemType: LibraryItemType =
       values.itemType === 'app' ? 'app' : 'game';
     const isApp = resolvedItemType === 'app';
+    const resolvedCategoryId = values.categoryId ?? null;
     const resolvedSaveBridgeEnabled = isApp ? false : values.saveBridgeEnabled;
     const resolvedSaveMode: SaveMode = resolvedSaveBridgeEnabled
       ? values.saveMode === 'folder'
@@ -390,6 +614,7 @@ export default function App() {
       const candidateItem: GameProject = {
         ...formEditingItem,
         itemType: resolvedItemType,
+        categoryId: resolvedCategoryId,
         name: values.name,
         slug: toSafeSlug(values.name, formEditingItem.slug),
         coverDataUrl: values.coverDataUrl,
@@ -415,6 +640,7 @@ export default function App() {
         prev.map((item) => (item.id === updatedItem.id ? updatedItem : item))
       );
       setFormModalMode(null);
+      setFormEditingItemId(null);
       setFormPrefillDraft(null);
       if (wasMissing && !updatedItem.isMissing) {
         pushToast(
@@ -438,6 +664,7 @@ export default function App() {
       slug: toSafeSlug(values.name, isApp ? 'app' : 'game'),
       name: values.name,
       itemType: resolvedItemType,
+      categoryId: resolvedCategoryId,
       coverDataUrl: values.coverDataUrl,
       gameSaveDir: isApp ? '' : values.gameSaveDir,
       saveFileName:
@@ -467,7 +694,11 @@ export default function App() {
     } else {
       setSelectedGameId(newItem.id);
     }
+    if (activeCategoryId && newItem.categoryId === activeCategoryId) {
+      setSelectedCategoryItemId(newItem.id);
+    }
     setFormModalMode(null);
+    setFormEditingItemId(null);
     setFormPrefillDraft(null);
     pushToast(
       isApp
@@ -479,7 +710,7 @@ export default function App() {
 
   // --- Profile CRUD ---
   const handleProfileFormSubmit = async (payload: ProfileFormSubmitPayload) => {
-    if (!selectedGame) return;
+    if (!activeDetailGame) return;
     const nowIso = new Date().toISOString();
 
     if (
@@ -496,7 +727,7 @@ export default function App() {
       await bridgeAdapter.saveProfile(renamedProfile);
       setProfilesByGameId((prev) => ({
         ...prev,
-        [selectedGame.id]: (prev[selectedGame.id] ?? []).map((p) =>
+        [activeDetailGame.id]: (prev[activeDetailGame.id] ?? []).map((p) =>
           p.id === renamedProfile.id ? renamedProfile : p
         ),
       }));
@@ -506,20 +737,20 @@ export default function App() {
     }
 
     const newProfileId = `prof-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const isFolderMode = selectedGame.saveMode === 'folder';
+    const isFolderMode = activeDetailGame.saveMode === 'folder';
     let fileSizeBytes = 0;
     let fileHash: string | null = null;
     let mtime: number | null = null;
     let fileCount: number | undefined = isFolderMode ? 0 : undefined;
     let sourceDesc = 'порожній слот';
 
-    if (payload.sourceMode === 'import_game_folder' && selectedGameFolderFile) {
-      fileSizeBytes = selectedGameFolderFile.fileSizeBytes;
-      fileHash = selectedGameFolderFile.fileHash;
-      mtime = selectedGameFolderFile.mtime;
+    if (payload.sourceMode === 'import_game_folder' && activeDetailFolderFile) {
+      fileSizeBytes = activeDetailFolderFile.fileSizeBytes;
+      fileHash = activeDetailFolderFile.fileHash;
+      mtime = activeDetailFolderFile.mtime;
       fileCount =
-        typeof selectedGameFolderFile.fileCount === 'number'
-          ? selectedGameFolderFile.fileCount
+        typeof activeDetailFolderFile.fileCount === 'number'
+          ? activeDetailFolderFile.fileCount
           : isFolderMode
             ? 1
             : undefined;
@@ -543,7 +774,7 @@ export default function App() {
 
     const createdProfile: SaveProfile = {
       id: newProfileId,
-      gameId: selectedGame.id,
+      gameId: activeDetailGame.id,
       slug: toSafeSlug(payload.name, 'profile'),
       name: payload.name,
       note: payload.note,
@@ -559,29 +790,29 @@ export default function App() {
 
     // If this was imported directly from game folder and the game had no active profile yet,
     // link it cleanly as active & synced.
-    let updatedGame = selectedGame;
+    let updatedGame = activeDetailGame;
     if (
       payload.sourceMode === 'import_game_folder' &&
-      selectedGameFolderFile &&
-      !selectedGame.activeProfileId
+      activeDetailFolderFile &&
+      !activeDetailGame.activeProfileId
     ) {
       updatedGame = {
-        ...selectedGame,
+        ...activeDetailGame,
         activeProfileId: createdProfile.id,
-        lastSyncedMtime: selectedGameFolderFile.mtime,
-        lastSyncedHash: selectedGameFolderFile.fileHash,
+        lastSyncedMtime: activeDetailFolderFile.mtime,
+        lastSyncedHash: activeDetailFolderFile.fileHash,
         updatedAt: nowIso,
       };
       await bridgeAdapter.saveGame(updatedGame);
-      if (selectedGameFolderFile.isExternalUnknown) {
+      if (activeDetailFolderFile.isExternalUnknown) {
         const cleanFile: VirtualSaveFile = {
-          ...selectedGameFolderFile,
+          ...activeDetailFolderFile,
           isExternalUnknown: false,
         };
-        await bridgeAdapter.writeGameFolderFile(selectedGame.id, cleanFile);
+        await bridgeAdapter.writeGameFolderFile(activeDetailGame.id, cleanFile);
         setGameFolderFilesByGameId((prev) => ({
           ...prev,
-          [selectedGame.id]: cleanFile,
+          [activeDetailGame.id]: cleanFile,
         }));
       }
       setGames((prev) =>
@@ -591,8 +822,8 @@ export default function App() {
 
     await bridgeAdapter.addLog({
       id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      gameId: selectedGame.id,
-      gameName: selectedGame.name,
+      gameId: activeDetailGame.id,
+      gameName: activeDetailGame.name,
       type: 'profile_created',
       message: `Створено профіль «${createdProfile.name}» (${sourceDesc})`,
       timestamp: Date.now(),
@@ -600,11 +831,14 @@ export default function App() {
 
     setProfilesByGameId((prev) => ({
       ...prev,
-      [selectedGame.id]: [createdProfile, ...(prev[selectedGame.id] ?? [])],
+      [activeDetailGame.id]: [
+        createdProfile,
+        ...(prev[activeDetailGame.id] ?? []),
+      ],
     }));
     setSelectedProfileByGame((prev) => ({
       ...prev,
-      [selectedGame.id]: createdProfile.id,
+      [activeDetailGame.id]: createdProfile.id,
     }));
     await refreshBackupsAndLogs();
     setProfileModalState(null);
@@ -619,7 +853,7 @@ export default function App() {
 
     await bridgeAdapter.deleteGame(targetItem.id, options);
     const remainingItems = games.filter((g) => g.id !== targetItem.id);
-    const remainingInCategory = sortGames(
+    const remainingInLibrary = sortGames(
       remainingItems.filter((item) =>
         isApp ? item.itemType === 'app' : item.itemType !== 'app'
       ),
@@ -643,12 +877,32 @@ export default function App() {
       return next;
     });
     if (isApp) {
-      setSelectedAppId(remainingInCategory[0]?.id ?? null);
+      setSelectedAppId(remainingInLibrary[0]?.id ?? null);
     } else {
-      setSelectedGameId(remainingInCategory[0]?.id ?? null);
+      setSelectedGameId(remainingInLibrary[0]?.id ?? null);
+    }
+    if (selectedCategoryItemId === targetItem.id) {
+      const nextCategoryItem = activeCategoryId
+        ? sortGames(
+            remainingItems.filter((item) => item.categoryId === activeCategoryId),
+            settings.librarySort
+          )[0]
+        : null;
+      setSelectedCategoryItemId(nextCategoryItem?.id ?? null);
+    }
+    if (settings.directOverlayCustomItemIds.includes(targetItem.id)) {
+      const cleanedSettings: AppSettings = {
+        ...settings,
+        directOverlayCustomItemIds: settings.directOverlayCustomItemIds.filter(
+          (id) => id !== targetItem.id
+        ),
+      };
+      const saved = await bridgeAdapter.saveSettings(cleanedSettings);
+      setSettings(saved);
     }
     setDeleteGameTarget(null);
     setFormModalMode(null);
+    setFormEditingItemId(null);
     setFormPrefillDraft(null);
     await refreshBackupsAndLogs();
 
@@ -765,6 +1019,54 @@ export default function App() {
       return;
     }
 
+    if (confirmDialog.type === 'delete_category') {
+      const { category } = confirmDialog;
+      await bridgeAdapter.deleteCategory(category.id);
+      setCategories((prev) => prev.filter((c) => c.id !== category.id));
+      setGames((prev) =>
+        prev.map((item) =>
+          item.categoryId === category.id ? { ...item, categoryId: null } : item
+        )
+      );
+      const needsSettingsCleanup =
+        settings.startupCategoryId === category.id ||
+        settings.overlayLeftCategoryIds.includes(category.id) ||
+        settings.overlayRightCategoryIds.includes(category.id) ||
+        settings.directOverlayCategoryId === category.id;
+      if (needsSettingsCleanup) {
+        const cleanedSettings: AppSettings = {
+          ...settings,
+          startupCategoryId:
+            settings.startupCategoryId === category.id
+              ? null
+              : settings.startupCategoryId,
+          overlayLeftCategoryIds: settings.overlayLeftCategoryIds.filter(
+            (id) => id !== category.id
+          ),
+          overlayRightCategoryIds: settings.overlayRightCategoryIds.filter(
+            (id) => id !== category.id
+          ),
+          directOverlayCategoryId:
+            settings.directOverlayCategoryId === category.id
+              ? BUILTIN_GAMES_CATEGORY_ID
+              : settings.directOverlayCategoryId,
+        };
+        const saved = await bridgeAdapter.saveSettings(cleanedSettings);
+        setSettings(saved);
+      }
+      if (activeCategoryId === category.id) {
+        setActiveCategoryId(null);
+        setSelectedCategoryItemId(null);
+        setSearchQuery('');
+      }
+      setConfirmDialog(null);
+      pushToast(
+        `Категорію «${category.name}» видалено (ігри та програми збережено)`,
+        'info'
+      );
+      return;
+    }
+
     if (confirmDialog.type === 'clear_logs') {
       await bridgeAdapter.clearLogs();
       setLogs([]);
@@ -775,13 +1077,13 @@ export default function App() {
 
   // --- Save Bridge Engine Handlers ---
   const handleManualSyncNow = async () => {
-    if (!selectedGame || isSyncing) return;
+    if (!activeDetailGame || isSyncing) return;
     setIsSyncing(true);
     try {
       const res = await executeManualSyncBack({
         adapter: bridgeAdapter,
-        game: selectedGame,
-        profiles: selectedGameProfiles,
+        game: activeDetailGame,
+        profiles: activeDetailProfiles,
       });
       setGames((prev) =>
         prev.map((g) => (g.id === res.game.id ? res.game : g))
@@ -933,6 +1235,9 @@ export default function App() {
       } else {
         setSelectedGameId(item.id);
       }
+      if (isInsideCategoryView) {
+        setSelectedCategoryItemId(item.id);
+      }
       if (item.isMissing) {
         pushToast(
           isApp
@@ -965,6 +1270,7 @@ export default function App() {
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
+      isInsideCategoryView,
       isLaunching,
       profilesByGameId,
       selectedProfileByGame,
@@ -975,14 +1281,20 @@ export default function App() {
   );
 
   const handleDropShortcut = useCallback(
-    (payload: DroppedShortcutPayload, itemType: LibraryItemType) => {
+    (
+      payload: DroppedShortcutPayload,
+      itemType: LibraryItemType,
+      categoryId: string | null = null
+    ) => {
       setIslandExpanded(false);
+      setFormEditingItemId(null);
       setFormItemType(itemType);
       setFormPrefillDraft({
         launchTarget: payload.launchTarget,
         name: payload.suggestedName,
         saveBridgeEnabled: false,
         autoLookupCover: itemType === 'game',
+        categoryId,
       });
       setFormModalMode('create');
     },
@@ -1069,34 +1381,74 @@ export default function App() {
       confirmDialog !== null ||
       pendingConflict !== null ||
       profileModalState !== null ||
+      categoryModalState !== null ||
       formModalMode !== null;
 
     const isDirectLaunchItem =
       activeSelectedItem?.itemType === 'app' ||
       activeSelectedItem?.saveBridgeEnabled === false;
+    const isGameDetailView = activeView === 'library' || isInsideCategoryView;
     const selectedTargetProfile =
-      activeView !== 'library' || isDirectLaunchItem
+      !isGameDetailView || isDirectLaunchItem || !activeDetailGame
         ? null
-        : selectedGameProfiles.find((p) => p.id === selectedProfileId) ?? null;
+        : activeDetailProfiles.find((p) => p.id === selectedProfileId) ?? null;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (isStandaloneOverlay) {
+        return;
+      }
+
+      const isTyping =
+        isEditableElement(document.activeElement) || isEditableElement(e.target);
+
+      if (
+        settings.overlayEnabled &&
+        !isTyping &&
+        !hasOpenModal &&
+        matchesOverlayShortcut(e, settings.overlayShortcut)
+      ) {
+        e.preventDefault();
+        setIslandExpanded(false);
+        setActiveOverlayMode((prev) =>
+          prev === 'vertical_line' ? null : 'vertical_line'
+        );
+        return;
+      }
+
+      if (
+        settings.directOverlayEnabled &&
+        !isTyping &&
+        !hasOpenModal &&
+        matchesOverlayShortcut(e, settings.directOverlayShortcut)
+      ) {
+        e.preventDefault();
+        setIslandExpanded(false);
+        setActiveOverlayMode((prev) =>
+          prev === 'direct_dock' ? null : 'direct_dock'
+        );
+        return;
+      }
+
+      if (activeOverlayMode !== null) {
+        return;
+      }
+
       const command = resolveKeyboardShortcut(e, {
         activeView,
         hasOpenModal,
         isIslandExpanded: islandExpanded,
         hasSearchQuery: searchQuery.trim().length > 0,
+        hasActiveCategory: isInsideCategoryView,
         hasSelectedGameAndProfile: Boolean(
           activeSelectedItem &&
             !activeSelectedItem.isMissing &&
             (isDirectLaunchItem || selectedTargetProfile)
         ),
         profileCount:
-          activeView !== 'library' || isDirectLaunchItem
+          !isGameDetailView || isDirectLaunchItem || !activeDetailGame
             ? 0
-            : selectedGameProfiles.length,
-        isEditableTarget:
-          isEditableElement(document.activeElement) ||
-          isEditableElement(e.target),
+            : activeDetailProfiles.length,
+        isEditableTarget: isTyping,
       });
 
       if (!command) {
@@ -1111,7 +1463,11 @@ export default function App() {
           break;
         }
         case 'focus_search': {
-          if (activeView !== 'library' && activeView !== 'apps') {
+          if (
+            activeView !== 'library' &&
+            activeView !== 'apps' &&
+            !isInsideCategoryView
+          ) {
             handleSelectView('library');
             window.setTimeout(() => {
               searchInputRef.current?.focus();
@@ -1125,7 +1481,18 @@ export default function App() {
         }
         case 'open_add_game': {
           setIslandExpanded(false);
-          setFormItemType(activeView === 'apps' ? 'app' : 'game');
+          if (activeView === 'categories' && !activeCategory) {
+            setCategoryModalState({ mode: 'create', category: null });
+            break;
+          }
+          setFormEditingItemId(null);
+          setFormItemType(
+            isInsideCategoryView && activeCategory
+              ? activeCategory.defaultItemType
+              : activeView === 'apps'
+                ? 'app'
+                : 'game'
+          );
           setFormPrefillDraft(null);
           setFormModalMode('create');
           break;
@@ -1144,12 +1511,12 @@ export default function App() {
           break;
         }
         case 'select_profile': {
-          if (activeView !== 'library' || isDirectLaunchItem) break;
-          const target = selectedGameProfiles[command.index];
-          if (selectedGame && target) {
+          if (!isGameDetailView || isDirectLaunchItem) break;
+          const target = activeDetailProfiles[command.index];
+          if (activeDetailGame && target) {
             setSelectedProfileByGame((prev) => ({
               ...prev,
-              [selectedGame.id]: target.id,
+              [activeDetailGame.id]: target.id,
             }));
           }
           break;
@@ -1163,13 +1530,18 @@ export default function App() {
             setPendingConflict(null);
           } else if (profileModalState !== null) {
             setProfileModalState(null);
+          } else if (categoryModalState !== null) {
+            setCategoryModalState(null);
           } else if (formModalMode !== null) {
             setFormModalMode(null);
+            setFormEditingItemId(null);
             setFormPrefillDraft(null);
           } else if (islandExpanded) {
             setIslandExpanded(false);
           } else if (searchQuery.length > 0) {
             setSearchQuery('');
+          } else if (isInsideCategoryView) {
+            handleBackToCategories();
           }
           break;
         }
@@ -1180,20 +1552,30 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
     activeView,
+    activeCategory,
+    isInsideCategoryView,
+    isStandaloneOverlay,
+    activeOverlayMode,
+    settings.overlayEnabled,
+    settings.overlayShortcut,
+    settings.directOverlayEnabled,
+    settings.directOverlayShortcut,
     deleteGameTarget,
     confirmDialog,
     pendingConflict,
     profileModalState,
+    categoryModalState,
     formModalMode,
     islandExpanded,
     searchQuery,
     activeSelectedItem,
-    selectedGame,
-    selectedGameProfiles,
+    activeDetailGame,
+    activeDetailProfiles,
     selectedProfileId,
     isLaunching,
     handleLaunchClick,
     handleSelectView,
+    handleBackToCategories,
   ]);
 
   const handleResolveConflict = async (
@@ -1209,14 +1591,14 @@ export default function App() {
 
   // --- Web-Sandbox Simulator Handlers ---
   const handleSimulateGameSave = async () => {
-    if (!selectedGame) return;
+    if (!activeDetailGame) return;
     const updatedFile = await bridgeAdapter.simulateGameSaveUpdate(
-      selectedGame.id
+      activeDetailGame.id
     );
     // Ensure lastLaunchAt is present so analyzeGameFolderState recognizes expected game session
-    if (!selectedGame.lastLaunchAt) {
+    if (!activeDetailGame.lastLaunchAt) {
       const updatedGame: GameProject = {
-        ...selectedGame,
+        ...activeDetailGame,
         lastLaunchAt: new Date().toISOString(),
       };
       await bridgeAdapter.saveGame(updatedGame);
@@ -1226,7 +1608,7 @@ export default function App() {
     }
     setGameFolderFilesByGameId((prev) => ({
       ...prev,
-      [selectedGame.id]: updatedFile,
+      [activeDetailGame.id]: updatedFile,
     }));
     pushToast(
       `Зімітовано збереження гри (${shortHash(updatedFile.fileHash)})`,
@@ -1235,16 +1617,16 @@ export default function App() {
   };
 
   const handleSimulateExternalUnknown = async () => {
-    if (!selectedGame) return;
+    if (!activeDetailGame) return;
     const foreignFile = await bridgeAdapter.simulateExternalUnknownFile(
-      selectedGame.id
+      activeDetailGame.id
     );
     setGameFolderFilesByGameId((prev) => ({
       ...prev,
-      [selectedGame.id]: foreignFile,
+      [activeDetailGame.id]: foreignFile,
     }));
     pushToast(
-      selectedGame.saveMode === 'folder'
+      activeDetailGame.saveMode === 'folder'
         ? `У папку гри підкладено чужі файли (${formatFileCount(foreignFile.fileCount ?? 1)}, ${shortHash(foreignFile.fileHash)})`
         : `У папку гри підкладено чужий файл (${shortHash(foreignFile.fileHash)})`,
       'warning'
@@ -1262,8 +1644,96 @@ export default function App() {
   const handleSaveSettings = async (nextSettings: AppSettings) => {
     const saved = await bridgeAdapter.saveSettings(nextSettings);
     setSettings(saved);
+    void window.sienaDesktop?.overlay?.updateOverlayShortcut?.(
+      saved.overlayShortcut,
+      saved.overlayEnabled
+    );
+    void window.sienaDesktop?.overlay?.updateDirectOverlayShortcut?.(
+      saved.directOverlayShortcut,
+      saved.directOverlayEnabled
+    );
     pushToast('Налаштування збережено', 'success');
   };
+
+  const handleUpdateOverlaySettings = useCallback(
+    async (patch: OverlaySettingsPatch) => {
+      const nextSettings: AppSettings = {
+        ...settings,
+        ...patch,
+      };
+      const saved = await bridgeAdapter.saveSettings(nextSettings);
+      setSettings(saved);
+      void window.sienaDesktop?.overlay?.updateOverlayShortcut?.(
+        saved.overlayShortcut,
+        saved.overlayEnabled
+      );
+      void window.sienaDesktop?.overlay?.updateDirectOverlayShortcut?.(
+        saved.directOverlayShortcut,
+        saved.directOverlayEnabled
+      );
+    },
+    [settings]
+  );
+
+  const handleUpdateBuiltInCategoryCover = useCallback(
+    async (kind: 'games' | 'apps', coverDataUrl: string | null) => {
+      const nextSettings: AppSettings = {
+        ...settings,
+        builtInCategoryCovers: {
+          games: settings.builtInCategoryCovers?.games ?? null,
+          apps: settings.builtInCategoryCovers?.apps ?? null,
+          [kind]: coverDataUrl,
+        },
+      };
+      const saved = await bridgeAdapter.saveSettings(nextSettings);
+      setSettings(saved);
+      const label = kind === 'games' ? 'Ігри' : 'Програми';
+      pushToast(
+        coverDataUrl
+          ? `Обкладинку для категорії «${label}» оновлено`
+          : `Обкладинку для категорії «${label}» скинуто до автоматичної`,
+        coverDataUrl ? 'success' : 'info'
+      );
+    },
+    [settings, pushToast]
+  );
+
+  const handleUpdateCustomCategoryCover = useCallback(
+    async (category: CustomCategory, coverDataUrl: string | null) => {
+      const updated: CustomCategory = {
+        ...category,
+        coverDataUrl,
+        updatedAt: Date.now(),
+      };
+      await bridgeAdapter.saveCategory(updated);
+      setCategories((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item))
+      );
+      pushToast(
+        coverDataUrl
+          ? `Обкладинку для категорії «${category.name}» оновлено`
+          : `Обкладинку для категорії «${category.name}» скинуто до автоматичної`,
+        coverDataUrl ? 'success' : 'info'
+      );
+    },
+    [pushToast]
+  );
+
+  const handleCloseOverlay = useCallback(() => {
+    if (isStandaloneOverlay) {
+      if (window.sienaDesktop?.overlay?.closeOverlay) {
+        window.sienaDesktop.overlay.closeOverlay();
+      } else {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('mode');
+        url.searchParams.delete('variant');
+        window.history.replaceState({}, '', url.toString());
+        setStandaloneOverlayVariant(null);
+      }
+      return;
+    }
+    setActiveOverlayMode(null);
+  }, [isStandaloneOverlay]);
 
   const handleToggleDevMode = async (enabled: boolean) => {
     const nextSettings: AppSettings = {
@@ -1428,6 +1898,14 @@ export default function App() {
         tone: 'danger',
       };
     }
+    if (confirmDialog.type === 'delete_category') {
+      return {
+        title: 'Видалити категорію?',
+        description: `Категорію «${confirmDialog.category.name}» буде видалено. Ігри та програми, які в ній містилися, НЕ будуть видалені — вони залишаться у розділах «Ігри» та «Програми» без прив’язки до категорії.`,
+        confirmLabel: 'Так, видалити',
+        tone: 'danger',
+      };
+    }
     return {
       title: 'Очистити журнал операцій?',
       description:
@@ -1436,6 +1914,45 @@ export default function App() {
       tone: 'danger',
     };
   }, [confirmDialog]);
+
+  if (standaloneOverlayVariant === 'direct_dock') {
+    return (
+      <DirectDockOverlayView
+        items={games}
+        customCategories={categories}
+        sourceType={settings.directOverlaySourceType}
+        categoryId={settings.directOverlayCategoryId}
+        customItemIds={settings.directOverlayCustomItemIds}
+        placement={settings.directOverlayPlacement}
+        showSearch={settings.directOverlayShowSearch}
+        searchPosition={settings.directOverlaySearchPosition}
+        columns={settings.directOverlayColumns}
+        rows={settings.directOverlayRows}
+        tileSize={settings.directOverlayTileSize}
+        showLabels={settings.directOverlayShowLabels}
+        sortOrder={settings.librarySort}
+        isStandaloneOverlay={true}
+        onLaunchItem={handleDoubleClickGame}
+        onClose={handleCloseOverlay}
+      />
+    );
+  }
+
+  if (standaloneOverlayVariant === 'vertical_line') {
+    return (
+      <QuickOverlayView
+        items={games}
+        customCategories={categories}
+        leftCategoryIds={settings.overlayLeftCategoryIds}
+        rightCategoryIds={settings.overlayRightCategoryIds}
+        builtInCategoryCovers={settings.builtInCategoryCovers}
+        sortOrder={settings.librarySort}
+        isStandaloneOverlay={true}
+        onLaunchItem={handleDoubleClickGame}
+        onClose={handleCloseOverlay}
+      />
+    );
+  }
 
   return (
     <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#0B0D12] text-[#F1F5F9] select-none">
@@ -1451,7 +1968,9 @@ export default function App() {
             <StartHubView
               items={games}
               isLoading={isLoading}
+              builtInCategoryCovers={settings.builtInCategoryCovers}
               onSelectCategory={handleSelectView}
+              onOpenSettings={() => handleSelectView('settings')}
             />
           )}
 
@@ -1474,6 +1993,7 @@ export default function App() {
               onDoubleClickGame={handleDoubleClickGame}
               onOpenAddGame={() => {
                 setIslandExpanded(false);
+                setFormEditingItemId(null);
                 setFormItemType('game');
                 setFormPrefillDraft(null);
                 setFormModalMode('create');
@@ -1507,11 +2027,79 @@ export default function App() {
               onDoubleClickGame={handleDoubleClickGame}
               onOpenAddGame={() => {
                 setIslandExpanded(false);
+                setFormEditingItemId(null);
                 setFormItemType('app');
                 setFormPrefillDraft(null);
                 setFormModalMode('create');
               }}
               onDropShortcut={(payload) => handleDropShortcut(payload, 'app')}
+              onUnsupportedShortcutDrop={() =>
+                pushToast(
+                  'Підтримуються лише файли запуску та ярлики (.lnk, .exe, .url)',
+                  'warning'
+                )
+              }
+            />
+          )}
+
+          {activeView === 'categories' && !activeCategory && (
+            <CategoriesView
+              categories={categories}
+              items={games}
+              isLoading={isLoading}
+              onOpenCategory={handleOpenCategory}
+              onCreateCategory={() =>
+                setCategoryModalState({ mode: 'create', category: null })
+              }
+              onEditCategory={(category) =>
+                setCategoryModalState({ mode: 'edit', category })
+              }
+              onDeleteCategory={(category) =>
+                setConfirmDialog({ type: 'delete_category', category })
+              }
+            />
+          )}
+
+          {activeView === 'categories' && activeCategory && (
+            <GameLibrary
+              itemType={activeCategory.defaultItemType}
+              categoryHeader={{
+                category: activeCategory,
+                onBack: handleBackToCategories,
+                onEditCategory: () =>
+                  setCategoryModalState({
+                    mode: 'edit',
+                    category: activeCategory,
+                  }),
+              }}
+              games={filteredCategoryItems}
+              totalGamesCount={categoryItems.length}
+              profilesByGameId={profilesByGameId}
+              gameFolderFilesByGameId={gameFolderFilesByGameId}
+              selectedGameId={selectedCategoryItem?.id ?? null}
+              searchQuery={searchQuery}
+              sortOrder={settings.librarySort}
+              searchInputRef={searchInputRef}
+              isLoading={isLoading}
+              onSearchChange={setSearchQuery}
+              onSortChange={(nextSort) => void handleChangeLibrarySort(nextSort)}
+              onResetSearch={() => setSearchQuery('')}
+              onSelectGame={setSelectedCategoryItemId}
+              onDoubleClickGame={handleDoubleClickGame}
+              onOpenAddGame={() => {
+                setIslandExpanded(false);
+                setFormEditingItemId(null);
+                setFormItemType(activeCategory.defaultItemType);
+                setFormPrefillDraft(null);
+                setFormModalMode('create');
+              }}
+              onDropShortcut={(payload) =>
+                handleDropShortcut(
+                  payload,
+                  activeCategory.defaultItemType,
+                  activeCategory.id
+                )
+              }
               onUnsupportedShortcutDrop={() =>
                 pushToast(
                   'Підтримуються лише файли запуску та ярлики (.lnk, .exe, .url)',
@@ -1549,9 +2137,31 @@ export default function App() {
           {activeView === 'settings' && (
             <SettingsView
               settings={settings}
+              categories={categories}
+              items={games}
               updaterState={updaterState}
               isDemoActionBusy={isDemoActionBusy}
               onSaveSettings={handleSaveSettings}
+              onUpdateOverlaySettings={handleUpdateOverlaySettings}
+              onOpenOverlayPreview={() => {
+                setIslandExpanded(false);
+                setActiveOverlayMode('vertical_line');
+              }}
+              onOpenDirectOverlayPreview={() => {
+                setIslandExpanded(false);
+                setActiveOverlayMode('direct_dock');
+              }}
+              onCreateCategory={() =>
+                setCategoryModalState({ mode: 'create', category: null })
+              }
+              onEditCategory={(category) =>
+                setCategoryModalState({ mode: 'edit', category })
+              }
+              onDeleteCategory={(category) =>
+                setConfirmDialog({ type: 'delete_category', category })
+              }
+              onUpdateBuiltInCategoryCover={handleUpdateBuiltInCategoryCover}
+              onUpdateCustomCategoryCover={handleUpdateCustomCategoryCover}
               onToggleDevMode={handleToggleDevMode}
               onSeedDemoProjects={handleSeedDemoProjects}
               onClearDemoProjects={handleClearDemoProjects}
@@ -1573,13 +2183,28 @@ export default function App() {
           )}
         </div>
 
-        {(activeView === 'library' || activeView === 'apps') && (
+        {(activeView === 'library' ||
+          activeView === 'apps' ||
+          isInsideCategoryView) && (
           <GameDetailPanel
-            itemType={activeView === 'apps' ? 'app' : 'game'}
-            game={activeView === 'apps' ? selectedApp : selectedGame}
-            profiles={activeView === 'apps' ? [] : selectedGameProfiles}
-            gameFolderFile={activeView === 'apps' ? null : selectedGameFolderFile}
-            selectedProfileId={activeView === 'apps' ? null : selectedProfileId}
+            itemType={
+              activeSelectedItem?.itemType ??
+              (activeView === 'apps'
+                ? 'app'
+                : activeCategory?.defaultItemType ?? 'game')
+            }
+            game={activeSelectedItem}
+            profiles={
+              activeSelectedItem?.itemType === 'app' ? [] : activeDetailProfiles
+            }
+            gameFolderFile={
+              activeSelectedItem?.itemType === 'app'
+                ? null
+                : activeDetailFolderFile
+            }
+            selectedProfileId={
+              activeSelectedItem?.itemType === 'app' ? null : selectedProfileId
+            }
             isNative={bridgeAdapter.isNative}
             devModeEnabled={settings.devModeEnabled}
             isSyncing={isSyncing}
@@ -1595,19 +2220,21 @@ export default function App() {
               setProfileModalState({ mode: 'rename', profile });
             }}
             onDeleteProfile={(profile) => {
-              if (!selectedGame) return;
+              if (!activeDetailGame) return;
               setIslandExpanded(false);
               setConfirmDialog({
                 type: 'delete_profile',
-                game: selectedGame,
+                game: activeDetailGame,
                 profile,
               });
             }}
             onSyncNow={() => void handleManualSyncNow()}
             onOpenSaveFolder={(game) => void handleOpenSaveFolder(game)}
             onOpenSettings={() => {
+              if (!activeSelectedItem) return;
               setIslandExpanded(false);
-              setFormItemType(activeView === 'apps' ? 'app' : 'game');
+              setFormEditingItemId(activeSelectedItem.id);
+              setFormItemType(activeSelectedItem.itemType);
               setFormPrefillDraft(null);
               setFormModalMode('edit');
             }}
@@ -1636,9 +2263,14 @@ export default function App() {
         itemType={formItemType}
         initialGame={formModalMode === 'edit' ? formEditingItem : null}
         prefillDraft={formPrefillDraft}
+        categories={categories}
+        defaultCategoryId={
+          isInsideCategoryView && activeCategory ? activeCategory.id : null
+        }
         defaultStorageRootDir={settings.defaultStorageRootDir}
         onClose={() => {
           setFormModalMode(null);
+          setFormEditingItemId(null);
           setFormPrefillDraft(null);
         }}
         onSubmit={handleSaveGame}
@@ -1650,13 +2282,23 @@ export default function App() {
         }}
       />
 
+      <CategoryFormModal
+        isOpen={categoryModalState !== null}
+        mode={categoryModalState?.mode ?? 'create'}
+        initialCategory={categoryModalState?.category ?? null}
+        existingCategories={categories}
+        onClose={() => setCategoryModalState(null)}
+        onSubmit={handleSaveCategory}
+        onToast={pushToast}
+      />
+
       <ProfileFormModal
         isOpen={profileModalState !== null}
         mode={profileModalState?.mode ?? 'create'}
-        game={selectedGame}
-        existingProfiles={selectedGameProfiles}
+        game={activeDetailGame}
+        existingProfiles={activeDetailProfiles}
         editingProfile={profileModalState?.profile ?? null}
-        gameFolderFile={selectedGameFolderFile}
+        gameFolderFile={activeDetailFolderFile}
         onClose={() => setProfileModalState(null)}
         onSubmit={handleProfileFormSubmit}
       />
@@ -1703,6 +2345,41 @@ export default function App() {
         onConfirm={() => void handleConfirmDialogAction()}
         onCancel={() => setConfirmDialog(null)}
       />
+
+      {activeOverlayMode === 'vertical_line' && (
+        <QuickOverlayView
+          items={games}
+          customCategories={categories}
+          leftCategoryIds={settings.overlayLeftCategoryIds}
+          rightCategoryIds={settings.overlayRightCategoryIds}
+          builtInCategoryCovers={settings.builtInCategoryCovers}
+          sortOrder={settings.librarySort}
+          isStandaloneOverlay={false}
+          onLaunchItem={handleDoubleClickGame}
+          onClose={handleCloseOverlay}
+        />
+      )}
+
+      {activeOverlayMode === 'direct_dock' && (
+        <DirectDockOverlayView
+          items={games}
+          customCategories={categories}
+          sourceType={settings.directOverlaySourceType}
+          categoryId={settings.directOverlayCategoryId}
+          customItemIds={settings.directOverlayCustomItemIds}
+          placement={settings.directOverlayPlacement}
+          showSearch={settings.directOverlayShowSearch}
+          searchPosition={settings.directOverlaySearchPosition}
+          columns={settings.directOverlayColumns}
+          rows={settings.directOverlayRows}
+          tileSize={settings.directOverlayTileSize}
+          showLabels={settings.directOverlayShowLabels}
+          sortOrder={settings.librarySort}
+          isStandaloneOverlay={false}
+          onLaunchItem={handleDoubleClickGame}
+          onClose={handleCloseOverlay}
+        />
+      )}
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </div>

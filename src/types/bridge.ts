@@ -9,11 +9,22 @@ export type LibraryItemType = 'game' | 'app';
 
 export type SaveMode = 'file' | 'folder';
 
+export interface CustomCategory {
+  id: string;
+  slug: string;
+  name: string;
+  coverDataUrl: string | null;
+  defaultItemType: LibraryItemType;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface GameProject {
   id: string;
   slug: string;
   name: string;
   itemType: LibraryItemType;
+  categoryId?: string | null;
   coverDataUrl: string | null;
   gameSaveDir: string;
   saveFileName: string;
@@ -52,6 +63,7 @@ export interface DeleteGameOptions {
 export interface GameFormValues {
   name: string;
   itemType: LibraryItemType;
+  categoryId?: string | null;
   coverDataUrl: string | null;
   gameSaveDir: string;
   saveFileName: string;
@@ -71,6 +83,7 @@ export type AppView =
   | 'hub'
   | 'library'
   | 'apps'
+  | 'categories'
   | 'backups'
   | 'logs'
   | 'settings';
@@ -79,14 +92,53 @@ export type BackupLimitOption = 3 | 5 | 10 | 20;
 
 export type LibrarySortOrder = 'recent' | 'name';
 
-export type StartupViewOption = 'hub' | 'library' | 'apps';
+export type StartupViewOption = 'hub' | 'library' | 'apps' | 'categories';
+
+export interface BuiltInCategoryCovers {
+  games: string | null;
+  apps: string | null;
+}
+
+export type OverlayModeVariant = 'vertical_line' | 'direct_dock';
+
+export type DirectOverlaySourceType = 'category' | 'custom_list';
+
+export type DirectOverlayPlacement =
+  | 'left'
+  | 'right'
+  | 'top'
+  | 'bottom'
+  | 'center';
+
+export type DirectOverlaySearchPosition =
+  | 'top-center'
+  | 'center'
+  | 'bottom-center';
 
 export interface AppSettings {
   defaultStorageRootDir: string;
   maxBackupsPerGame: BackupLimitOption;
   librarySort: LibrarySortOrder;
   startupView: StartupViewOption;
+  startupCategoryId?: string | null;
   devModeEnabled: boolean;
+  overlayEnabled: boolean;
+  overlayShortcut: string;
+  overlayLeftCategoryIds: string[];
+  overlayRightCategoryIds: string[];
+  builtInCategoryCovers?: BuiltInCategoryCovers;
+  directOverlayEnabled: boolean;
+  directOverlayShortcut: string;
+  directOverlaySourceType: DirectOverlaySourceType;
+  directOverlayCategoryId: string;
+  directOverlayCustomItemIds: string[];
+  directOverlayPlacement: DirectOverlayPlacement;
+  directOverlayShowSearch: boolean;
+  directOverlaySearchPosition: DirectOverlaySearchPosition;
+  directOverlayColumns: number;
+  directOverlayRows: number;
+  directOverlayTileSize: number;
+  directOverlayShowLabels: boolean;
 }
 
 export interface VirtualSaveFile {

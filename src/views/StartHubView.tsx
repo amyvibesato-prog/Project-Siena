@@ -1,6 +1,10 @@
-import React, { useState } from 'react';
-import { AppWindow, Gamepad2 } from 'lucide-react';
-import type { GameProject, LibraryItemType } from '../types/bridge';
+import React, { useEffect, useState } from 'react';
+import { AppWindow, Gamepad2, Settings } from 'lucide-react';
+import type {
+  BuiltInCategoryCovers,
+  GameProject,
+  LibraryItemType,
+} from '../types/bridge';
 import { generateFallbackCover } from '../utils/defaultCovers';
 import {
   formatHubCountPill,
@@ -11,7 +15,9 @@ import {
 interface StartHubViewProps {
   items: GameProject[];
   isLoading: boolean;
+  builtInCategoryCovers?: BuiltInCategoryCovers;
   onSelectCategory: (view: 'library' | 'apps') => void;
+  onOpenSettings?: () => void;
 }
 
 interface HubPortalCardProps {
@@ -19,6 +25,7 @@ interface HubPortalCardProps {
   title: string;
   count: number;
   featuredItem: GameProject | null;
+  customCoverDataUrl?: string | null;
   testId: string;
   onClick: () => void;
 }
@@ -28,6 +35,7 @@ const HubPortalCard: React.FC<HubPortalCardProps> = ({
   title,
   count,
   featuredItem,
+  customCoverDataUrl,
   testId,
   onClick,
 }) => {
@@ -36,11 +44,18 @@ const HubPortalCard: React.FC<HubPortalCardProps> = ({
   const isGame = itemType === 'game';
   const Icon = isGame ? Gamepad2 : AppWindow;
 
-  const coverSrc =
-    featuredItem && !imgFailed
+  const rawCoverSrc =
+    customCoverDataUrl ||
+    (featuredItem
       ? featuredItem.coverDataUrl ||
         generateFallbackCover(featuredItem.name, itemType)
-      : null;
+      : null);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [rawCoverSrc]);
+
+  const coverSrc = !imgFailed ? rawCoverSrc : null;
 
   const countLabel = formatHubCountPill(count);
   const captionLabel = formatHubLastCaption(featuredItem, itemType);
@@ -126,7 +141,9 @@ const HubPortalCard: React.FC<HubPortalCardProps> = ({
 export const StartHubView: React.FC<StartHubViewProps> = ({
   items,
   isLoading,
+  builtInCategoryCovers,
   onSelectCategory,
+  onOpenSettings,
 }) => {
   const gamesCount = items.filter((item) => item.itemType !== 'app').length;
   const appsCount = items.filter((item) => item.itemType === 'app').length;
@@ -138,8 +155,20 @@ export const StartHubView: React.FC<StartHubViewProps> = ({
     <section
       aria-label="Головна — вибір розділу"
       data-testid="start-hub-view"
-      className="flex-1 min-h-0 overflow-y-auto bg-[#0B0D12] px-6 sm:px-10 py-8 flex flex-col items-center justify-center"
+      className="relative flex-1 min-h-0 overflow-y-auto bg-[#0B0D12] px-6 sm:px-10 py-8 flex flex-col items-center justify-center"
     >
+      {onOpenSettings && (
+        <button
+          type="button"
+          data-testid="hub-settings-btn"
+          onClick={onOpenSettings}
+          aria-label="Налаштування"
+          title="Налаштування"
+          className="absolute top-5 right-6 z-20 w-9 h-9 rounded-xl bg-[#131720]/90 hover:bg-[#1B2230] border border-white/[0.1] hover:border-[#E5A93C]/65 text-[#9AA3B5] hover:text-[#F3C264] shadow-[0_10px_24px_rgba(0,0,0,0.45)] flex items-center justify-center transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5A93C]"
+        >
+          <Settings className="w-4 h-4" aria-hidden="true" />
+        </button>
+      )}
       <div className="w-full max-w-[960px] flex flex-col gap-7">
         {/* Subtle Portal Header */}
         <header className="flex flex-col items-center text-center">
@@ -168,6 +197,7 @@ export const StartHubView: React.FC<StartHubViewProps> = ({
               title="Ігри"
               count={gamesCount}
               featuredItem={featuredGame}
+              customCoverDataUrl={builtInCategoryCovers?.games ?? null}
               testId="hub-card-games"
               onClick={() => onSelectCategory('library')}
             />
@@ -176,6 +206,7 @@ export const StartHubView: React.FC<StartHubViewProps> = ({
               title="Програми"
               count={appsCount}
               featuredItem={featuredApp}
+              customCoverDataUrl={builtInCategoryCovers?.apps ?? null}
               testId="hub-card-apps"
               onClick={() => onSelectCategory('apps')}
             />

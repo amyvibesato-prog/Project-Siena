@@ -1,10 +1,20 @@
 import type {
   AppSettings,
   BackupLimitOption,
+  DirectOverlayPlacement,
+  DirectOverlaySearchPosition,
+  DirectOverlaySourceType,
   GameProject,
   LibrarySortOrder,
   StartupViewOption,
 } from '../types/bridge';
+import {
+  BUILTIN_APPS_CATEGORY_ID,
+  BUILTIN_GAMES_CATEGORY_ID,
+  DEFAULT_DIRECT_OVERLAY_SHORTCUT,
+  DEFAULT_OVERLAY_SHORTCUT,
+  normalizeOverlayShortcut,
+} from './overlay';
 
 export const ALLOWED_BACKUP_LIMITS: readonly BackupLimitOption[] = [
   3, 5, 10, 20,
@@ -19,15 +29,88 @@ export const ALLOWED_STARTUP_VIEWS: readonly StartupViewOption[] = [
   'hub',
   'library',
   'apps',
+  'categories',
 ] as const;
+
+export const ALLOWED_DIRECT_OVERLAY_SOURCES: readonly DirectOverlaySourceType[] =
+  ['category', 'custom_list'] as const;
+
+export const ALLOWED_DIRECT_OVERLAY_PLACEMENTS: readonly DirectOverlayPlacement[] =
+  ['left', 'right', 'top', 'bottom', 'center'] as const;
+
+export const ALLOWED_DIRECT_OVERLAY_SEARCH_POSITIONS: readonly DirectOverlaySearchPosition[] =
+  ['top-center', 'center', 'bottom-center'] as const;
+
+export const DIRECT_OVERLAY_GRID_MAX = 12;
+export const DIRECT_OVERLAY_TILE_SIZE_MIN = 56;
+export const DIRECT_OVERLAY_TILE_SIZE_MAX = 144;
+export const DIRECT_OVERLAY_TILE_SIZE_DEFAULT = 96;
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   defaultStorageRootDir: 'D:\\Games\\ProjectSiena',
   maxBackupsPerGame: 5,
   librarySort: 'recent',
   startupView: 'hub',
+  startupCategoryId: null,
   devModeEnabled: false,
+  overlayEnabled: false,
+  overlayShortcut: DEFAULT_OVERLAY_SHORTCUT,
+  overlayLeftCategoryIds: [BUILTIN_GAMES_CATEGORY_ID],
+  overlayRightCategoryIds: [BUILTIN_APPS_CATEGORY_ID],
+  builtInCategoryCovers: {
+    games: null,
+    apps: null,
+  },
+  directOverlayEnabled: false,
+  directOverlayShortcut: DEFAULT_DIRECT_OVERLAY_SHORTCUT,
+  directOverlaySourceType: 'category',
+  directOverlayCategoryId: BUILTIN_GAMES_CATEGORY_ID,
+  directOverlayCustomItemIds: [],
+  directOverlayPlacement: 'left',
+  directOverlayShowSearch: false,
+  directOverlaySearchPosition: 'top-center',
+  directOverlayColumns: 0,
+  directOverlayRows: 0,
+  directOverlayTileSize: DIRECT_OVERLAY_TILE_SIZE_DEFAULT,
+  directOverlayShowLabels: true,
 };
+
+function normalizeBoundedInt(
+  raw: unknown,
+  min: number,
+  max: number,
+  fallback: number
+): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    return fallback;
+  }
+  return Math.min(max, Math.max(min, Math.round(raw)));
+}
+
+function normalizeCategoryIdList(
+  rawList: unknown,
+  fallback: readonly string[]
+): string[] {
+  if (!Array.isArray(rawList)) {
+    return [...fallback];
+  }
+  const seen = new Set<string>();
+  const cleaned: string[] = [];
+  for (const item of rawList) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    cleaned.push(trimmed);
+  }
+  return cleaned;
+}
+
+function normalizeCoverDataUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
 
 export function normalizeAppSettings(
   raw?: Partial<AppSettings> | null
@@ -56,14 +139,112 @@ export function normalizeAppSettings(
     ? (raw?.startupView as StartupViewOption)
     : DEFAULT_APP_SETTINGS.startupView;
 
+  const startupCategoryId =
+    startupView === 'categories' &&
+    typeof raw?.startupCategoryId === 'string' &&
+    raw.startupCategoryId.trim().length > 0
+      ? raw.startupCategoryId.trim()
+      : null;
+
   const devModeEnabled = raw?.devModeEnabled === true;
+  const overlayEnabled = raw?.overlayEnabled === true;
+  const overlayShortcut = normalizeOverlayShortcut(
+    raw?.overlayShortcut,
+    DEFAULT_OVERLAY_SHORTCUT
+  );
+  const overlayLeftCategoryIds = normalizeCategoryIdList(
+    raw?.overlayLeftCategoryIds,
+    DEFAULT_APP_SETTINGS.overlayLeftCategoryIds
+  );
+  const overlayRightCategoryIds = normalizeCategoryIdList(
+    raw?.overlayRightCategoryIds,
+    DEFAULT_APP_SETTINGS.overlayRightCategoryIds
+  );
+  const builtInCategoryCovers = {
+    games: normalizeCoverDataUrl(raw?.builtInCategoryCovers?.games),
+    apps: normalizeCoverDataUrl(raw?.builtInCategoryCovers?.apps),
+  };
+
+  const directOverlayEnabled = raw?.directOverlayEnabled === true;
+  const directOverlayShortcut = normalizeOverlayShortcut(
+    raw?.directOverlayShortcut,
+    DEFAULT_DIRECT_OVERLAY_SHORTCUT
+  );
+  const directOverlaySourceType = ALLOWED_DIRECT_OVERLAY_SOURCES.includes(
+    raw?.directOverlaySourceType as DirectOverlaySourceType
+  )
+    ? (raw?.directOverlaySourceType as DirectOverlaySourceType)
+    : DEFAULT_APP_SETTINGS.directOverlaySourceType;
+
+  const directOverlayCategoryId =
+    typeof raw?.directOverlayCategoryId === 'string' &&
+    raw.directOverlayCategoryId.trim().length > 0
+      ? raw.directOverlayCategoryId.trim()
+      : DEFAULT_APP_SETTINGS.directOverlayCategoryId;
+
+  const directOverlayCustomItemIds = normalizeCategoryIdList(
+    raw?.directOverlayCustomItemIds,
+    DEFAULT_APP_SETTINGS.directOverlayCustomItemIds
+  );
+
+  const directOverlayPlacement = ALLOWED_DIRECT_OVERLAY_PLACEMENTS.includes(
+    raw?.directOverlayPlacement as DirectOverlayPlacement
+  )
+    ? (raw?.directOverlayPlacement as DirectOverlayPlacement)
+    : DEFAULT_APP_SETTINGS.directOverlayPlacement;
+
+  const directOverlayShowSearch = raw?.directOverlayShowSearch === true;
+  const directOverlaySearchPosition =
+    ALLOWED_DIRECT_OVERLAY_SEARCH_POSITIONS.includes(
+      raw?.directOverlaySearchPosition as DirectOverlaySearchPosition
+    )
+      ? (raw?.directOverlaySearchPosition as DirectOverlaySearchPosition)
+      : DEFAULT_APP_SETTINGS.directOverlaySearchPosition;
+
+  const directOverlayColumns = normalizeBoundedInt(
+    raw?.directOverlayColumns,
+    0,
+    DIRECT_OVERLAY_GRID_MAX,
+    DEFAULT_APP_SETTINGS.directOverlayColumns
+  );
+  const directOverlayRows = normalizeBoundedInt(
+    raw?.directOverlayRows,
+    0,
+    DIRECT_OVERLAY_GRID_MAX,
+    DEFAULT_APP_SETTINGS.directOverlayRows
+  );
+  const directOverlayTileSize = normalizeBoundedInt(
+    raw?.directOverlayTileSize,
+    DIRECT_OVERLAY_TILE_SIZE_MIN,
+    DIRECT_OVERLAY_TILE_SIZE_MAX,
+    DEFAULT_APP_SETTINGS.directOverlayTileSize
+  );
+  const directOverlayShowLabels = raw?.directOverlayShowLabels !== false;
 
   return {
     defaultStorageRootDir: dir,
     maxBackupsPerGame: limit,
     librarySort,
     startupView,
+    startupCategoryId,
     devModeEnabled,
+    overlayEnabled,
+    overlayShortcut,
+    overlayLeftCategoryIds,
+    overlayRightCategoryIds,
+    builtInCategoryCovers,
+    directOverlayEnabled,
+    directOverlayShortcut,
+    directOverlaySourceType,
+    directOverlayCategoryId,
+    directOverlayCustomItemIds,
+    directOverlayPlacement,
+    directOverlayShowSearch,
+    directOverlaySearchPosition,
+    directOverlayColumns,
+    directOverlayRows,
+    directOverlayTileSize,
+    directOverlayShowLabels,
   };
 }
 

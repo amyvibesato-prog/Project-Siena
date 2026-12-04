@@ -1,6 +1,7 @@
 import type {
   AppSettings,
   BridgeLogEntry,
+  CustomCategory,
   DeleteGameOptions,
   GameProject,
   RestoreBackupResult,
@@ -21,6 +22,9 @@ export interface BridgeAdapter {
   getGame(id: string): Promise<GameProject | null>;
   saveGame(game: GameProject): Promise<GameProject>;
   deleteGame(id: string, options?: DeleteGameOptions): Promise<void>;
+  listCategories(): Promise<CustomCategory[]>;
+  saveCategory(category: CustomCategory): Promise<CustomCategory>;
+  deleteCategory(categoryId: string): Promise<void>;
   listProfiles(gameId: string): Promise<SaveProfile[]>;
   saveProfile(profile: SaveProfile): Promise<SaveProfile>;
   deleteProfile(id: string): Promise<void>;

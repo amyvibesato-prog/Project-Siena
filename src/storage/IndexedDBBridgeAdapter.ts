@@ -1,6 +1,7 @@
 import type {
   AppSettings,
   BridgeLogEntry,
+  CustomCategory,
   DeleteGameOptions,
   GameProject,
   RestoreBackupResult,
@@ -13,7 +14,10 @@ import {
   executeRestoreBackup,
   FOLDER_MODE_LABEL,
 } from '../utils/bridgeEngine';
-import { normalizeLibraryItem } from '../utils/hub';
+import {
+  normalizeCustomCategory,
+  normalizeLibraryItem,
+} from '../utils/hub';
 import { DEFAULT_APP_SETTINGS, normalizeAppSettings } from '../utils/settings';
 import type { BridgeAdapter, SeedResult } from './BridgeAdapter';
 import {
@@ -24,7 +28,7 @@ import {
 } from './demoSeed';
 
 const DB_NAME = 'ProjectSienaDB';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 const STORE_GAMES = 'games';
 const STORE_PROFILES = 'profiles';
 const STORE_META = 'meta';
@@ -32,6 +36,7 @@ const STORE_SETTINGS = 'settings';
 const STORE_GAME_FOLDER_FILES = 'gameFolderFiles';
 const STORE_BACKUPS = 'backups';
 const STORE_LOGS = 'logs';
+const STORE_CATEGORIES = 'categories';
 const META_SEEDED_KEY = 'initial_seed_completed';
 const META_APPS_SEEDED_KEY = 'apps_demo_seed_completed';
 const META_SIMULATED_MISSING_KEY = 'simulated_missing_games';
@@ -96,6 +101,10 @@ function openDatabase(): Promise<IDBDatabase> {
         const logStore = db.createObjectStore(STORE_LOGS, { keyPath: 'id' });
         logStore.createIndex('by_gameId', 'gameId', { unique: false });
       }
+
+      if (!db.objectStoreNames.contains(STORE_CATEGORIES)) {
+        db.createObjectStore(STORE_CATEGORIES, { keyPath: 'id' });
+      }
     };
 
     request.onsuccess = () => resolve(request.result);
@@ -128,6 +137,7 @@ export class IndexedDBBridgeAdapter implements BridgeAdapter {
   private dbPromise: Promise<IDBDatabase> | null = null;
   private useMemoryFallback = false;
   private memoryGames = new Map<string, GameProject>();
+  private memoryCategories = new Map<string, CustomCategory>();
   private memoryProfiles = new Map<string, SaveProfile>();
   private memorySettings: AppSettings = { ...DEFAULT_APP_SETTINGS };
   private memoryGameFolderFiles = new Map<string, VirtualSaveFile | null>();
@@ -272,6 +282,75 @@ export class IndexedDBBridgeAdapter implements BridgeAdapter {
       }
       for (const backup of relatedBackups) {
         await wrapRequest(backupStore.delete(backup.id));
+      }
+    }
+
+    await wrapTransaction(tx);
+  }
+
+  async listCategories(): Promise<CustomCategory[]> {
+    const db = await this.getDb();
+    if (!db) {
+      return Array.from(this.memoryCategories.values())
+        .map(normalizeCustomCategory)
+        .sort((a, b) => a.createdAt - b.createdAt);
+    }
+
+    const tx = db.transaction(STORE_CATEGORIES, 'readonly');
+    const store = tx.objectStore(STORE_CATEGORIES);
+    const items = await wrapRequest<CustomCategory[]>(store.getAll());
+    await wrapTransaction(tx);
+    return items
+      .map(normalizeCustomCategory)
+      .sort((a, b) => a.createdAt - b.createdAt);
+  }
+
+  async saveCategory(category: CustomCategory): Promise<CustomCategory> {
+    const normalized = normalizeCustomCategory(category);
+    const db = await this.getDb();
+    if (!db) {
+      this.memoryCategories.set(normalized.id, normalized);
+      return normalized;
+    }
+
+    const tx = db.transaction(STORE_CATEGORIES, 'readwrite');
+    const store = tx.objectStore(STORE_CATEGORIES);
+    await wrapRequest(store.put(normalized));
+    await wrapTransaction(tx);
+    return normalized;
+  }
+
+  async deleteCategory(categoryId: string): Promise<void> {
+    const db = await this.getDb();
+    if (!db) {
+      this.memoryCategories.delete(categoryId);
+      for (const [gameId, item] of this.memoryGames.entries()) {
+        if (item.categoryId === categoryId) {
+          this.memoryGames.set(
+            gameId,
+            normalizeGameProject({ ...item, categoryId: null })
+          );
+        }
+      }
+      return;
+    }
+
+    const tx = db.transaction([STORE_CATEGORIES, STORE_GAMES], 'readwrite');
+    const categoryStore = tx.objectStore(STORE_CATEGORIES);
+    const gameStore = tx.objectStore(STORE_GAMES);
+
+    await wrapRequest(categoryStore.delete(categoryId));
+    const allGames = await wrapRequest<GameProject[]>(gameStore.getAll());
+    for (const item of allGames) {
+      if (item.categoryId === categoryId) {
+        await wrapRequest(
+          gameStore.put(
+            normalizeGameProject({
+              ...item,
+              categoryId: null,
+            })
+          )
+        );
       }
     }
 

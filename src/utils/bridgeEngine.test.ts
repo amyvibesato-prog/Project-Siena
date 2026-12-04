@@ -19,6 +19,7 @@ import {
   formatFileCount,
   selectBackupsToPrune,
 } from './bridgeEngine';
+import { DEFAULT_APP_SETTINGS } from './settings';
 
 const sampleGame: GameProject = {
   id: 'game-ds3',
@@ -198,11 +199,8 @@ test('executeSwapAndLaunch runs automatic sync-back, backup rotation, swap, and 
   // Simulate game updating save file in folder
   const modifiedFile = await adapter.simulateGameSaveUpdate(sampleGame.id);
   const settings: AppSettings = {
-    defaultStorageRootDir: 'D:\\Games\\ProjectSiena',
+    ...DEFAULT_APP_SETTINGS,
     maxBackupsPerGame: 3,
-    librarySort: 'recent',
-    startupView: 'hub',
-    devModeEnabled: false,
   };
 
   const result = await executeSwapAndLaunch({
@@ -245,11 +243,7 @@ test('executeSwapAndLaunch runs automatic sync-back, backup rotation, swap, and 
 
 test('executeSwapAndLaunch pauses on unknown_conflict and resolves all 3 actions cleanly', async () => {
   const settings: AppSettings = {
-    defaultStorageRootDir: 'D:\\Games\\ProjectSiena',
-    maxBackupsPerGame: 5,
-    librarySort: 'recent',
-    startupView: 'hub',
-    devModeEnabled: false,
+    ...DEFAULT_APP_SETTINGS,
   };
 
   // Path 1: save_as_new
@@ -354,11 +348,8 @@ test('executeManualSyncBack updates active profile and logs sync_back without la
 test('restoreBackup creates rotated pre_restore safety backup, updates folder and active profile, and logs backup_restored', async () => {
   const adapter = new IndexedDBBridgeAdapter();
   await adapter.saveSettings({
-    defaultStorageRootDir: 'D:\\Games\\ProjectSiena',
+    ...DEFAULT_APP_SETTINGS,
     maxBackupsPerGame: 3,
-    librarySort: 'recent',
-    startupView: 'hub',
-    devModeEnabled: false,
   });
   await adapter.saveGame(sampleGame);
   await adapter.saveProfile(profile1);
@@ -814,11 +805,7 @@ test('folder-mode analyzeGameFolderState, swap, backup, and restore preserve fil
   assert.equal(afterGameSave.fileName, FOLDER_MODE_LABEL);
 
   const settings: AppSettings = {
-    defaultStorageRootDir: 'D:\\Games\\ProjectSiena',
-    maxBackupsPerGame: 5,
-    librarySort: 'recent',
-    startupView: 'hub',
-    devModeEnabled: false,
+    ...DEFAULT_APP_SETTINGS,
   };
 
   // Swap to profile 2 -> auto sync-back (profile 1 gets fileCount 4) + backup (fileCount 4) + swap (folder gets fileCount 2)
@@ -858,5 +845,70 @@ test('folder-mode analyzeGameFolderState, swap, backup, and restore preserve fil
     (b) => b.reason === 'pre_restore'
   );
   assert.equal(preRestoreBackup?.fileCount, 2);
+});
+
+test('IndexedDBBridgeAdapter.deleteCategory removes category and unassigns categoryId without deleting games or apps', async () => {
+  const adapter = new IndexedDBBridgeAdapter();
+
+  const category = await adapter.saveCategory({
+    id: 'cat-work',
+    slug: 'robota',
+    name: 'Робота',
+    coverDataUrl: null,
+    defaultItemType: 'app',
+    createdAt: 1000,
+    updatedAt: 1000,
+  });
+
+  const workApp: GameProject = {
+    ...sampleGame,
+    id: 'app-figma',
+    slug: 'figma',
+    name: 'Figma',
+    itemType: 'app',
+    categoryId: category.id,
+    saveBridgeEnabled: false,
+    saveMode: 'file',
+    activeProfileId: null,
+  };
+  const workGame: GameProject = {
+    ...sampleGame,
+    id: 'game-coop',
+    categoryId: category.id,
+  };
+  const otherItem: GameProject = {
+    ...sampleGame,
+    id: 'game-other',
+    categoryId: 'cat-other',
+  };
+
+  await adapter.saveGame(workApp);
+  await adapter.saveGame(workGame);
+  await adapter.saveGame(otherItem);
+
+  const catsBefore = await adapter.listCategories();
+  assert.equal(catsBefore.length, 1);
+  assert.equal(catsBefore[0].name, 'Робота');
+
+  await adapter.deleteCategory(category.id);
+
+  const catsAfter = await adapter.listCategories();
+  assert.equal(catsAfter.length, 0);
+
+  const itemsAfter = await adapter.listGames();
+  assert.equal(itemsAfter.length, 3);
+  assert.equal(
+    itemsAfter.find((i) => i.id === 'app-figma')?.categoryId,
+    null
+  );
+  assert.equal(
+    itemsAfter.find((i) => i.id === 'game-coop')?.categoryId,
+    null
+  );
+  // Items in other categories keep their categoryId intact
+  assert.equal(
+    itemsAfter.find((i) => i.id === 'game-other')?.categoryId,
+    'cat-other'
+  );
 });
 

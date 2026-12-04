@@ -1,5 +1,6 @@
 import type { CoverLookupBridge } from './covers';
 import type { DesktopDialogBridge } from './dialogs';
+import type { OverlayBridge } from './overlay';
 
 export type UpdaterStatus =
   | 'idle'
@@ -31,6 +32,7 @@ export interface SienaDesktopBridge {
   updater?: UpdaterBridge;
   covers?: CoverLookupBridge;
   dialogs?: DesktopDialogBridge;
+  overlay?: OverlayBridge;
 }
 
 declare global {

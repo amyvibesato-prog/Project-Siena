@@ -2,8 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { GameProject } from '../types/bridge';
 import {
+  formatCategoryCountLabel,
+  formatCategoryLastCaption,
   formatHubCountPill,
   formatHubLastCaption,
+  getCategoryPreviewItem,
+  normalizeCategoryId,
+  normalizeCustomCategory,
   normalizeItemType,
   normalizeLibraryItem,
   normalizeSaveMode,
@@ -35,7 +40,7 @@ test('normalizeItemType defaults legacy/unknown values to game and preserves app
   assert.equal(normalizeItemType('unknown'), 'game');
 });
 
-test('normalizeLibraryItem defaults missing itemType to game and forces saveBridgeEnabled=false for apps', () => {
+test('normalizeLibraryItem defaults missing itemType to game, categoryId to null, and forces saveBridgeEnabled=false for apps', () => {
   const legacyGame = {
     ...baseItem,
     id: 'legacy-1',
@@ -49,6 +54,7 @@ test('normalizeLibraryItem defaults missing itemType to game and forces saveBrid
 
   const normalizedGame = normalizeLibraryItem(legacyGame);
   assert.equal(normalizedGame.itemType, 'game');
+  assert.equal(normalizedGame.categoryId, null);
   assert.equal(normalizedGame.saveBridgeEnabled, true);
   assert.equal(normalizedGame.isMissing, false);
 
@@ -58,6 +64,7 @@ test('normalizeLibraryItem defaults missing itemType to game and forces saveBrid
     slug: 'obs-studio',
     name: 'OBS Studio',
     itemType: 'app',
+    categoryId: 'cat-work',
     saveBridgeEnabled: true,
     lastLaunchAt: null,
     createdAt: '2026-12-01T00:00:00.000Z',
@@ -66,6 +73,7 @@ test('normalizeLibraryItem defaults missing itemType to game and forces saveBrid
 
   const normalizedApp = normalizeLibraryItem(appWithStaleBridgeFlag);
   assert.equal(normalizedApp.itemType, 'app');
+  assert.equal(normalizedApp.categoryId, 'cat-work');
   assert.equal(normalizedApp.saveBridgeEnabled, false);
   assert.equal(normalizedApp.saveMode, 'file');
 });
@@ -212,4 +220,98 @@ test('formatHubCountPill and formatHubLastCaption return clean Ukrainian copy', 
     formatHubLastCaption(unlaunchedApp, 'app'),
     'Остання: OBS Studio'
   );
+});
+
+test('normalizeCustomCategory & normalizeCategoryId normalize slugs, defaults, and whitespace cleanly', () => {
+  assert.equal(normalizeCategoryId('  cat-1  '), 'cat-1');
+  assert.equal(normalizeCategoryId('   '), null);
+  assert.equal(normalizeCategoryId(undefined), null);
+
+  const normalized = normalizeCustomCategory({
+    id: 'cat-design',
+    name: '  Дизайн та 3D  ',
+  });
+  assert.equal(normalized.name, 'Дизайн та 3D');
+  assert.equal(normalized.defaultItemType, 'app');
+  assert.equal(normalized.coverDataUrl, null);
+  assert.ok(normalized.slug.length > 0);
+
+  const gameCat = normalizeCustomCategory({
+    id: 'cat-coop',
+    name: 'Кооп-ігри',
+    defaultItemType: 'game',
+    coverDataUrl: 'data:image/png;base64,abc',
+  });
+  assert.equal(gameCat.defaultItemType, 'game');
+  assert.equal(gameCat.coverDataUrl, 'data:image/png;base64,abc');
+});
+
+test('getCategoryPreviewItem picks most recently launched item in category, falls back to newest, and returns null when empty', () => {
+  const mixedItems: GameProject[] = [
+    {
+      ...baseItem,
+      id: 'item-1',
+      slug: 'blender',
+      name: 'Blender',
+      itemType: 'app',
+      categoryId: 'cat-work',
+      lastLaunchAt: '2026-12-04T11:00:00.000Z',
+      createdAt: '2026-12-01T09:00:00.000Z',
+      updatedAt: '2026-12-04T11:00:00.000Z',
+    },
+    {
+      ...baseItem,
+      id: 'item-2',
+      slug: 'dark-souls-iii',
+      name: 'Dark Souls III',
+      itemType: 'game',
+      categoryId: 'cat-work',
+      lastLaunchAt: null,
+      createdAt: '2026-12-04T12:00:00.000Z',
+      updatedAt: '2026-12-04T12:00:00.000Z',
+    },
+    {
+      ...baseItem,
+      id: 'item-3',
+      slug: 'figma',
+      name: 'Figma',
+      itemType: 'app',
+      categoryId: 'cat-unlaunched',
+      lastLaunchAt: null,
+      createdAt: '2026-12-01T08:00:00.000Z',
+      updatedAt: '2026-12-01T08:00:00.000Z',
+    },
+    {
+      ...baseItem,
+      id: 'item-4',
+      slug: 'affinity',
+      name: 'Affinity',
+      itemType: 'app',
+      categoryId: 'cat-unlaunched',
+      lastLaunchAt: null,
+      createdAt: '2026-12-03T08:00:00.000Z',
+      updatedAt: '2026-12-03T08:00:00.000Z',
+    },
+  ];
+
+  // Prefers item-1 (launched), even though item-2 was created later
+  const previewWork = getCategoryPreviewItem(mixedItems, 'cat-work');
+  assert.equal(previewWork?.id, 'item-1');
+  assert.equal(formatCategoryCountLabel(2), '2 у категорії');
+  assert.equal(
+    formatCategoryLastCaption(previewWork),
+    'Останній запуск: Blender'
+  );
+
+  // Neither launched -> falls back to newest createdAt (item-4)
+  const previewUnlaunched = getCategoryPreviewItem(mixedItems, 'cat-unlaunched');
+  assert.equal(previewUnlaunched?.id, 'item-4');
+  assert.equal(
+    formatCategoryLastCaption(previewUnlaunched),
+    'Останнє: Affinity'
+  );
+
+  // Empty category -> returns null and clean empty caption
+  assert.equal(getCategoryPreviewItem(mixedItems, 'cat-empty'), null);
+  assert.equal(formatCategoryLastCaption(null), 'Порожня категорія');
 });

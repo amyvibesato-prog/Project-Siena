@@ -4,6 +4,7 @@ import {
   Archive,
   Gamepad2,
   Home,
+  LayoutGrid,
   Menu,
   ScrollText,
   Settings,
@@ -21,6 +22,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'hub', label: 'Головна', icon: Home },
   { id: 'library', label: 'Ігри', icon: Gamepad2 },
   { id: 'apps', label: 'Програми', icon: AppWindow },
+  { id: 'categories', label: 'Категорії', icon: LayoutGrid },
   { id: 'backups', label: 'Бекапи', icon: Archive },
   { id: 'logs', label: 'Журнал', icon: ScrollText },
   { id: 'settings', label: 'Налаштування', icon: Settings },
@@ -76,7 +78,7 @@ export const DynamicIslandMenu: React.FC<DynamicIslandMenuProps> = ({
       <div
         className={`h-[46px] flex items-center rounded-full backdrop-blur-md shadow-[0_14px_38px_rgba(0,0,0,0.6)] overflow-hidden transition-[max-width,background-color,border-color,box-shadow,padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isExpanded
-            ? 'max-w-[660px] px-1.5 bg-[#131720]/95 border border-[#E5A93C]/30 shadow-[0_16px_42px_rgba(0,0,0,0.68),0_0_24px_rgba(229,169,60,0.1)]'
+            ? 'max-w-[780px] px-1.5 bg-[#131720]/95 border border-[#E5A93C]/30 shadow-[0_16px_42px_rgba(0,0,0,0.68),0_0_24px_rgba(229,169,60,0.1)]'
             : 'max-w-[220px] px-1 bg-[#131720]/90 border border-white/10 hover:border-[#E5A93C]/50 hover:shadow-[0_14px_38px_rgba(0,0,0,0.62),0_0_18px_rgba(229,169,60,0.14)]'
         }`}
       >
@@ -115,7 +117,7 @@ export const DynamicIslandMenu: React.FC<DynamicIslandMenuProps> = ({
           aria-hidden={!isExpanded}
           className={`flex items-center gap-0.5 overflow-hidden transition-[max-width,opacity,transform,visibility] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             isExpanded
-              ? 'max-w-[648px] opacity-100 scale-100 visible'
+              ? 'max-w-[768px] opacity-100 scale-100 visible'
               : 'max-w-0 opacity-0 scale-95 pointer-events-none invisible'
           }`}
         >

@@ -13,6 +13,7 @@ export interface ShortcutContext {
   hasOpenModal: boolean;
   isIslandExpanded: boolean;
   hasSearchQuery: boolean;
+  hasActiveCategory?: boolean;
   hasSelectedGameAndProfile: boolean;
   profileCount: number;
   isEditableTarget: boolean;
@@ -70,12 +71,13 @@ export function resolveKeyboardShortcut(
 ): ShortcutCommand | null {
   const hasPrimaryModifier = event.ctrlKey || event.metaKey;
 
-  // Escape: priority chain handled by caller (modal -> island -> search query)
+  // Escape: priority chain handled by caller (modal -> island -> search query -> open category)
   if (event.code === 'Escape') {
     if (
       context.hasOpenModal ||
       context.isIslandExpanded ||
-      context.hasSearchQuery
+      context.hasSearchQuery ||
+      (context.activeView === 'categories' && Boolean(context.hasActiveCategory))
     ) {
       return { type: 'escape' };
     }
@@ -95,14 +97,18 @@ export function resolveKeyboardShortcut(
     return null;
   }
 
-  // Ctrl + Enter: swap & launch selected game or launch selected app
+  // Ctrl + Enter: swap & launch selected game or launch selected app (including inside open category)
   if (
     hasPrimaryModifier &&
     !event.altKey &&
     (event.code === 'Enter' || event.code === 'NumpadEnter')
   ) {
+    const isLibraryContext =
+      context.activeView === 'library' ||
+      context.activeView === 'apps' ||
+      (context.activeView === 'categories' && Boolean(context.hasActiveCategory));
     if (
-      (context.activeView === 'library' || context.activeView === 'apps') &&
+      isLibraryContext &&
       !context.hasOpenModal &&
       context.hasSelectedGameAndProfile
     ) {
@@ -131,7 +137,10 @@ export function resolveKeyboardShortcut(
         return null;
       }
 
-      if (context.activeView === 'library') {
+      if (
+        context.activeView === 'library' ||
+        (context.activeView === 'categories' && Boolean(context.hasActiveCategory))
+      ) {
         const index = Number(event.code.slice(5)) - 1;
         if (index >= 0 && index < context.profileCount) {
           return { type: 'select_profile', index };

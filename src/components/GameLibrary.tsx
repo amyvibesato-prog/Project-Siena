@@ -1,14 +1,18 @@
 import React, { useRef, useState } from 'react';
 import {
   AppWindow,
+  ArrowLeft,
   FileUp,
+  FolderKanban,
   Gamepad2,
+  Pencil,
   Plus,
   RotateCcw,
   Search,
   X,
 } from 'lucide-react';
 import type {
+  CustomCategory,
   GameProject,
   LibraryItemType,
   LibrarySortOrder,
@@ -26,8 +30,15 @@ export interface DroppedShortcutPayload {
   suggestedName: string;
 }
 
+export interface LibraryCategoryHeader {
+  category: CustomCategory;
+  onBack: () => void;
+  onEditCategory: () => void;
+}
+
 interface GameLibraryProps {
   itemType?: LibraryItemType;
+  categoryHeader?: LibraryCategoryHeader | null;
   games: GameProject[];
   totalGamesCount: number;
   profilesByGameId: Record<string, SaveProfile[]>;
@@ -56,6 +67,7 @@ function isFileDragEvent(e: React.DragEvent): boolean {
 
 export const GameLibrary: React.FC<GameLibraryProps> = ({
   itemType = 'game',
+  categoryHeader = null,
   games,
   totalGamesCount,
   profilesByGameId,
@@ -75,6 +87,7 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
   onUnsupportedShortcutDrop,
 }) => {
   const isAppMode = itemType === 'app';
+  const isCategoryMode = Boolean(categoryHeader);
   const [isDragOver, setIsDragOver] = useState(false);
   const dragDepthRef = useRef(0);
 
@@ -139,7 +152,13 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
 
   return (
     <section
-      aria-label={isAppMode ? 'Бібліотека програм' : 'Бібліотека ігор'}
+      aria-label={
+        categoryHeader
+          ? `Категорія ${categoryHeader.category.name}`
+          : isAppMode
+            ? 'Бібліотека програм'
+            : 'Бібліотека ігор'
+      }
       data-testid="game-library-drop-zone"
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
@@ -147,8 +166,50 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
       onDrop={handleDrop}
       className="relative flex-1 min-w-0 flex flex-col bg-[#0B0D12] overflow-hidden"
     >
+      {/* Clean Top Category Strip when viewing a specific custom category */}
+      {categoryHeader && (
+        <div
+          data-testid="active-category-header"
+          className="px-6 pt-5 pb-1 flex items-center justify-between gap-3 shrink-0"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              data-testid="back-to-categories-btn"
+              onClick={categoryHeader.onBack}
+              className="px-3 py-1.5 rounded-lg bg-[#131720] hover:bg-[#1A202C] border border-white/[0.08] hover:border-[#E5A93C]/45 text-[12.5px] font-medium text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C]"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 text-[#E5A93C]" aria-hidden="true" />
+              <span>Усі категорії</span>
+            </button>
+
+            <span className="h-4 w-px bg-white/[0.1] shrink-0" aria-hidden="true" />
+
+            <div className="flex items-center gap-2 min-w-0">
+              <h1 className="text-[20px] font-bold tracking-tight text-slate-100 truncate">
+                {categoryHeader.category.name}
+              </h1>
+              <button
+                type="button"
+                data-testid="edit-active-category-btn"
+                onClick={categoryHeader.onEditCategory}
+                title="Редагувати категорію"
+                aria-label={`Редагувати категорію «${categoryHeader.category.name}»`}
+                className="w-7 h-7 rounded-lg flex items-center justify-center text-[#8B94A6] hover:text-[#F3C264] hover:bg-white/[0.06] transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C]"
+              >
+                <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Top Toolbar */}
-      <div className="px-6 pt-5 pb-4 flex items-center justify-between gap-3 shrink-0">
+      <div
+        className={`px-6 ${
+          categoryHeader ? 'pt-3' : 'pt-5'
+        } pb-4 flex items-center justify-between gap-3 shrink-0`}
+      >
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <div className="relative w-full max-w-[280px]">
             <Search
@@ -160,8 +221,20 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder={isAppMode ? 'Пошук програми...' : 'Пошук гри...'}
-              aria-label={isAppMode ? 'Пошук програми' : 'Пошук гри'}
+              placeholder={
+                isCategoryMode
+                  ? 'Пошук у категорії...'
+                  : isAppMode
+                    ? 'Пошук програми...'
+                    : 'Пошук гри...'
+              }
+              aria-label={
+                isCategoryMode
+                  ? 'Пошук у категорії'
+                  : isAppMode
+                    ? 'Пошук програми'
+                    : 'Пошук гри'
+              }
               className="w-full bg-[#131720] border border-white/[0.08] focus:border-[#E5A93C]/70 rounded-lg pl-9 pr-8 py-2 text-[13px] text-slate-100 placeholder:text-[#8B94A6] focus:outline-none transition-colors"
             />
             {searchQuery && (
@@ -240,7 +313,12 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
               className="w-full max-w-[420px] rounded-2xl bg-[#131720]/80 border border-white/[0.07] px-8 py-9 flex flex-col items-center text-center shadow-[0_20px_56px_rgba(0,0,0,0.45)]"
             >
               <div className="w-14 h-14 rounded-2xl bg-[#0B0D12] border border-[#E5A93C]/25 flex items-center justify-center mb-4 shadow-[0_0_24px_rgba(229,169,60,0.08)]">
-                {isAppMode ? (
+                {isCategoryMode ? (
+                  <FolderKanban
+                    className="w-7 h-7 text-[#E5A93C]"
+                    aria-hidden="true"
+                  />
+                ) : isAppMode ? (
                   <AppWindow
                     className="w-7 h-7 text-[#E5A93C]"
                     aria-hidden="true"
@@ -253,12 +331,18 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
                 )}
               </div>
               <h2 className="text-[18px] font-semibold text-slate-100 tracking-tight">
-                {isAppMode ? 'Бібліотека програм порожня' : 'Бібліотека порожня'}
+                {categoryHeader
+                  ? `Категорія «${categoryHeader.category.name}» порожня`
+                  : isAppMode
+                    ? 'Бібліотека програм порожня'
+                    : 'Бібліотека порожня'}
               </h2>
               <p className="mt-2 text-[13.5px] text-[#8B94A6] leading-relaxed">
-                {isAppMode
-                  ? 'Перетягніть ярлик програми (.lnk або .exe) сюди або натисніть «+ Додати програму»'
-                  : 'Перетягніть ярлик гри (.lnk або .exe) прямо сюди або натисніть «+ Додати гру»'}
+                {categoryHeader
+                  ? 'Перетягніть ярлик (.lnk, .exe або .url) прямо сюди або додайте перший елемент у цю категорію'
+                  : isAppMode
+                    ? 'Перетягніть ярлик програми (.lnk або .exe) сюди або натисніть «+ Додати програму»'
+                    : 'Перетягніть ярлик гри (.lnk або .exe) прямо сюди або натисніть «+ Додати гру»'}
               </p>
               <button
                 type="button"
@@ -279,9 +363,11 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
               Нічого не знайдено
             </h2>
             <p className="mt-1 text-[13px] text-[#8B94A6]">
-              {isAppMode
-                ? `За запитом «${searchQuery}» програм у бібліотеці немає.`
-                : `За запитом «${searchQuery}» ігор у бібліотеці немає.`}
+              {isCategoryMode
+                ? `За запитом «${searchQuery}» у цій категорії нічого не знайдено.`
+                : isAppMode
+                  ? `За запитом «${searchQuery}» програм у бібліотеці немає.`
+                  : `За запитом «${searchQuery}» ігор у бібліотеці немає.`}
             </p>
             <button
               type="button"

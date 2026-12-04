@@ -37,3 +37,33 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.22);
 }
+
+html.siena-transparent-overlay,
+html.siena-transparent-overlay body,
+html.siena-transparent-overlay #root {
+  background-color: transparent !important;
+  background: transparent !important;
+  overflow: hidden !important;
+}
+
+@keyframes sienaTileFlyIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-siena-tile-in {
+  animation: sienaTileFlyIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-siena-tile-in {
+    animation: none;
+  }
+}
+
