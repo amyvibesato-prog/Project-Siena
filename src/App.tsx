@@ -1486,12 +1486,39 @@ export default function App() {
   );
 
   const handleDropShortcut = useCallback(
-    (
+    async (
       payload: DroppedShortcutPayload,
       itemType: LibraryItemType,
       categoryId: string | null = null
     ) => {
       setIslandExpanded(false);
+      if (categoryId) {
+        const key = payload.launchTarget.trim().toLowerCase();
+        const existing = key
+          ? games.find((g) => g.launchTarget.trim().toLowerCase() === key)
+          : undefined;
+        if (existing) {
+          if (existing.categoryId === categoryId) {
+            pushToast(
+              `«${existing.name}» уже є в цій категорії.`,
+              'info'
+            );
+            return;
+          }
+          const updated = await bridgeAdapter.saveGame({
+            ...existing,
+            categoryId,
+            updatedAt: new Date().toISOString(),
+          });
+          setGames((prev) =>
+            prev.map((entry) => (entry.id === updated.id ? updated : entry))
+          );
+          setSelectedCategoryItemId(updated.id);
+          pushToast(`Додано «${updated.name}» до категорії`, 'success');
+          return;
+        }
+      }
+
       setFormEditingItemId(null);
       setFormItemType(itemType);
       setFormPrefillDraft({
@@ -1504,7 +1531,7 @@ export default function App() {
       });
       setFormModalMode('create');
     },
-    []
+    [games, pushToast]
   );
 
   const handleDropShortcutsBatch = useCallback(
@@ -1516,28 +1543,61 @@ export default function App() {
       setIslandExpanded(false);
       if (payloads.length === 0) return;
 
-      const existingTargets = new Set(
-        games.map((g) => g.launchTarget.trim().toLowerCase()).filter(Boolean)
-      );
+      const existingByTarget = new Map<string, GameProject>();
+      for (const g of games) {
+        const key = g.launchTarget.trim().toLowerCase();
+        if (key && !existingByTarget.has(key)) {
+          existingByTarget.set(key, g);
+        }
+      }
 
       const uniquePayloads: DroppedShortcutPayload[] = [];
+      const reassignedItems: GameProject[] = [];
+      const seenBatchKeys = new Set<string>();
       let skippedCount = 0;
+
       for (const payload of payloads) {
         const key = payload.launchTarget.trim().toLowerCase();
-        if (!key || existingTargets.has(key)) {
+        if (!key || seenBatchKeys.has(key)) {
           skippedCount += 1;
           continue;
         }
-        existingTargets.add(key);
+        seenBatchKeys.add(key);
+
+        const existing = existingByTarget.get(key);
+        if (existing) {
+          if (categoryId && existing.categoryId !== categoryId) {
+            reassignedItems.push(existing);
+          } else {
+            skippedCount += 1;
+          }
+          continue;
+        }
+
         uniquePayloads.push(payload);
       }
 
-      if (uniquePayloads.length === 0) {
+      if (uniquePayloads.length === 0 && reassignedItems.length === 0) {
         pushToast(
-          'Усі перетягнуті елементи вже є в бібліотеці.',
+          categoryId
+            ? 'Усі перетягнуті елементи вже є в цій категорії.'
+            : 'Усі перетягнуті елементи вже є в бібліотеці.',
           'info'
         );
         return;
+      }
+
+      const savedReassigned: GameProject[] = [];
+      if (reassignedItems.length > 0) {
+        const nowIso = new Date().toISOString();
+        for (const existing of reassignedItems) {
+          const saved = await bridgeAdapter.saveGame({
+            ...existing,
+            categoryId,
+            updatedAt: nowIso,
+          });
+          savedReassigned.push(saved);
+        }
       }
 
       if (uniquePayloads.length >= 3) {
@@ -1607,23 +1667,40 @@ export default function App() {
         createdItems.push(saved);
       }
 
-      if (createdItems.length > 0) {
-        setGames((prev) => [...prev, ...createdItems]);
-        const lastCreated = createdItems[createdItems.length - 1];
-        if (itemType === 'app') {
-          setSelectedAppId(lastCreated.id);
-        } else {
-          setSelectedGameId(lastCreated.id);
+      if (savedReassigned.length > 0 || createdItems.length > 0) {
+        const reassignedById = new Map(
+          savedReassigned.map((entry) => [entry.id, entry])
+        );
+        setGames((prev) => [
+          ...prev.map((entry) => reassignedById.get(entry.id) ?? entry),
+          ...createdItems,
+        ]);
+        const lastItem =
+          createdItems[createdItems.length - 1] ??
+          savedReassigned[savedReassigned.length - 1];
+        if (lastItem) {
+          if (categoryId) {
+            setSelectedCategoryItemId(lastItem.id);
+          } else if (itemType === 'app') {
+            setSelectedAppId(lastItem.id);
+          } else {
+            setSelectedGameId(lastItem.id);
+          }
         }
       }
 
       const noun = itemType === 'app' ? 'програм' : 'ігор';
-      const skipSuffix =
-        skippedCount > 0 ? ` • пропущено дублікатів: ${skippedCount}` : '';
-      pushToast(
-        `Додано ${noun}: ${createdItems.length}${skipSuffix}`,
-        'success'
-      );
+      const parts: string[] = [];
+      if (createdItems.length > 0) {
+        parts.push(`Додано ${noun}: ${createdItems.length}`);
+      }
+      if (savedReassigned.length > 0) {
+        parts.push(`Прив'язано до категорії: ${savedReassigned.length}`);
+      }
+      if (skippedCount > 0) {
+        parts.push(`пропущено дублікатів: ${skippedCount}`);
+      }
+      pushToast(parts.join(' • '), 'success');
     },
     [games, pushToast, settings.defaultStorageRootDir]
   );
