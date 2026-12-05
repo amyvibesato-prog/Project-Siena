@@ -116,6 +116,7 @@ const overlay: OverlayBridge = {
   closeOverlay: () => {
     void ipcRenderer.invoke('overlay:close');
   },
+  getBackdropSnapshot: () => ipcRenderer.invoke('overlay:getBackdropSnapshot'),
   updateOverlayShortcut: (shortcut: string, enabled: boolean) =>
     ipcRenderer.invoke('overlay:updateShortcut', shortcut, enabled),
   updateDirectOverlayShortcut: (shortcut: string, enabled: boolean) =>

@@ -8,6 +8,7 @@ import type {
   GameProject,
   IconFrameMode,
   LibrarySortOrder,
+  OverlayBackdropMode,
 } from '../types/bridge';
 import { getAppIconFramePresentation } from '../utils/appIcons';
 import {
@@ -40,6 +41,7 @@ interface DirectDockOverlayViewProps {
   showLabels?: boolean;
   iconFrameMode?: IconFrameMode;
   sortOrder?: LibrarySortOrder;
+  backdropMode?: OverlayBackdropMode;
   isStandaloneOverlay?: boolean;
   onLaunchItem: (item: GameProject) => void;
   onClose: () => void;
@@ -91,6 +93,7 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
   showLabels = true,
   iconFrameMode = 'ambient_poster',
   sortOrder = 'recent',
+  backdropMode = 'transparent',
   isStandaloneOverlay = false,
   onLaunchItem,
   onClose,
@@ -851,6 +854,39 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
     );
   };
 
+  const [backdropSnapshot, setBackdropSnapshot] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isStandaloneOverlay || backdropMode !== 'blur') {
+      setBackdropSnapshot(null);
+      return;
+    }
+    let cancelled = false;
+    void window.sienaDesktop?.overlay
+      ?.getBackdropSnapshot?.()
+      .then((url) => {
+        if (!cancelled) setBackdropSnapshot(url ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setBackdropSnapshot(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [backdropMode, isStandaloneOverlay]);
+
+  const rootBgClass = !isStandaloneOverlay
+    ? backdropMode === 'blur'
+      ? 'bg-black/55 backdrop-blur-md'
+      : backdropMode === 'dim'
+        ? 'bg-black/55'
+        : 'bg-black/35 backdrop-blur-[2px]'
+    : backdropMode === 'dim'
+      ? 'bg-[#06080D]/55'
+      : backdropMode === 'blur' && !backdropSnapshot
+        ? 'bg-[#06080D]/55'
+        : 'bg-transparent';
+
   return (
     <div
       role="dialog"
@@ -862,12 +898,22 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       onClick={handleBackdropClick}
-      className={`fixed inset-0 z-50 overflow-hidden select-none ${
-        isStandaloneOverlay
-          ? 'bg-transparent'
-          : 'bg-black/35 backdrop-blur-[2px]'
-      }`}
+      className={`fixed inset-0 z-50 overflow-hidden select-none ${rootBgClass}`}
     >
+      {isStandaloneOverlay && backdropMode === 'blur' && backdropSnapshot && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+        >
+          <img
+            src={backdropSnapshot}
+            alt=""
+            className="w-full h-full object-cover scale-105 blur-xl brightness-[0.55]"
+            draggable={false}
+          />
+          <div className="absolute inset-0 bg-[#06080D]/25" />
+        </div>
+      )}
       {/* Minimal Floating Close Control */}
       <button
         type="button"

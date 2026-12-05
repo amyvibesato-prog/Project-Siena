@@ -1,6 +1,7 @@
 import {
   app,
   BrowserWindow,
+  desktopCapturer,
   dialog,
   globalShortcut,
   ipcMain,
@@ -76,6 +77,7 @@ let store: NativeFsStore;
 let registeredOverlayAccelerator: string | null = null;
 let registeredDirectOverlayAccelerator: string | null = null;
 let currentOverlayVariant: OverlayModeVariant = 'vertical_line';
+let currentOverlayBackdropSnapshot: string | null = null;
 
 let updaterState: UpdaterState = {
   status: 'idle',
@@ -155,9 +157,32 @@ function closeOverlayWindow(): void {
     overlayWindow.close();
   }
   overlayWindow = null;
+  currentOverlayBackdropSnapshot = null;
 }
 
-function toggleOverlayWindow(variant: OverlayModeVariant): void {
+async function captureDisplayBackdrop(
+  displayId: number,
+  width: number,
+  height: number
+): Promise<string | null> {
+  try {
+    const thumbW = Math.min(1280, Math.max(640, Math.round(width / 2)));
+    const thumbH = Math.min(720, Math.max(360, Math.round(height / 2)));
+    const sources = await desktopCapturer.getSources({
+      types: ['screen'],
+      thumbnailSize: { width: thumbW, height: thumbH },
+    });
+    const matched =
+      sources.find((s) => String(s.display_id) === String(displayId)) ??
+      sources[0];
+    if (!matched || matched.thumbnail.isEmpty()) return null;
+    return matched.thumbnail.toDataURL();
+  } catch {
+    return null;
+  }
+}
+
+async function toggleOverlayWindow(variant: OverlayModeVariant): Promise<void> {
   if (overlayWindow && !overlayWindow.isDestroyed()) {
     if (currentOverlayVariant === variant) {
       closeOverlayWindow();
@@ -171,11 +196,19 @@ function toggleOverlayWindow(variant: OverlayModeVariant): void {
   const display = screen.getDisplayNearestPoint(cursorPoint);
   const { x, y, width, height } = display.bounds;
 
+  const settings = store.getSettings();
+  currentOverlayBackdropSnapshot =
+    settings.overlayBackdropMode === 'blur'
+      ? await captureDisplayBackdrop(display.id, width, height)
+      : null;
+
   overlayWindow = new BrowserWindow({
     x,
     y,
     width,
-    height,
+    height: Math.max(200, height - 1),
+    title: '',
+    type: 'toolbar',
     frame: false,
     thickFrame: false,
     transparent: true,
@@ -198,6 +231,8 @@ function toggleOverlayWindow(variant: OverlayModeVariant): void {
     },
   });
 
+  overlayWindow.setMenu(null);
+  overlayWindow.removeMenu();
   overlayWindow.setAlwaysOnTop(true, 'screen-saver');
   const query =
     variant === 'direct_dock'
@@ -214,6 +249,7 @@ function toggleOverlayWindow(variant: OverlayModeVariant): void {
 
   overlayWindow.on('closed', () => {
     overlayWindow = null;
+    currentOverlayBackdropSnapshot = null;
   });
 }
 
@@ -590,6 +626,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle('overlay:close', () => {
     closeOverlayWindow();
   });
+  ipcMain.handle('overlay:getBackdropSnapshot', () => currentOverlayBackdropSnapshot);
   ipcMain.handle(
     'overlay:updateShortcut',
     (_e, shortcut: string, enabled: boolean) => {

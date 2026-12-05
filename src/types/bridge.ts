@@ -101,6 +101,8 @@ export interface BuiltInCategoryCovers {
 
 export type OverlayModeVariant = 'vertical_line' | 'direct_dock';
 
+export type OverlayBackdropMode = 'transparent' | 'dim' | 'blur';
+
 export type CategoryDisplayMode = 'cards' | 'icons';
 
 export type IconFrameMode = 'ambient_poster' | 'obsidian_badge';
@@ -138,6 +140,7 @@ export interface AppSettings {
   devModeEnabled: boolean;
   overlayEnabled: boolean;
   overlayShortcut: string;
+  overlayBackdropMode: OverlayBackdropMode;
   overlayLeftCategoryIds: string[];
   overlayRightCategoryIds: string[];
   builtInCategoryCovers?: BuiltInCategoryCovers;

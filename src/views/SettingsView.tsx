@@ -89,6 +89,7 @@ export type OverlaySettingsPatch = Partial<
     AppSettings,
     | 'overlayEnabled'
     | 'overlayShortcut'
+    | 'overlayBackdropMode'
     | 'overlayLeftCategoryIds'
     | 'overlayRightCategoryIds'
     | 'directOverlayEnabled'
@@ -2695,6 +2696,48 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   })}
                 </div>
               )}
+            </div>
+
+            <div className="pt-3 border-t border-[var(--siena-border-subtle)] space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-[12.5px] font-medium text-[var(--siena-text-secondary)]">
+                    Фон під швидким оверлеєм
+                  </div>
+                  <p className="text-[11px] text-[var(--siena-text-muted)]">
+                    Затемнює або розмиває робочий стіл під плитками, щоб іконки краще читались.
+                  </p>
+                </div>
+                <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--siena-bg)] border border-[var(--siena-border)]">
+                  {(
+                    [
+                      { id: 'transparent', label: 'Прозорий' },
+                      { id: 'dim', label: 'Затемнення' },
+                      { id: 'blur', label: 'Розмиття' },
+                    ] as const
+                  ).map((opt) => {
+                    const active = settings.overlayBackdropMode === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          void onUpdateOverlaySettings?.({
+                            overlayBackdropMode: opt.id,
+                          })
+                        }
+                        className={`px-2.5 py-1 rounded-md text-[11.5px] font-medium transition-colors ${
+                          active
+                            ? 'bg-[rgba(var(--siena-accent-rgb),0.2)] text-[var(--siena-accent-text)] border border-[rgba(var(--siena-accent-rgb),0.45)]'
+                            : 'text-[var(--siena-text-muted)] hover:text-[var(--siena-text)] border border-transparent'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
             {onOpenDirectOverlayPreview && (

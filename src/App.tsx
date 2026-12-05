@@ -2319,6 +2319,7 @@ export default function App() {
         showLabels={settings.directOverlayShowLabels}
         iconFrameMode={settings.iconFrameMode}
         sortOrder={settings.librarySort}
+        backdropMode={settings.overlayBackdropMode}
         isStandaloneOverlay={true}
         onLaunchItem={handleDoubleClickGame}
         onClose={handleCloseOverlay}
@@ -2336,6 +2337,7 @@ export default function App() {
         builtInCategoryCovers={settings.builtInCategoryCovers}
         iconFrameMode={settings.iconFrameMode}
         sortOrder={settings.librarySort}
+        backdropMode={settings.overlayBackdropMode}
         isStandaloneOverlay={true}
         onLaunchItem={handleDoubleClickGame}
         onClose={handleCloseOverlay}
@@ -2796,6 +2798,7 @@ export default function App() {
           builtInCategoryCovers={settings.builtInCategoryCovers}
           iconFrameMode={settings.iconFrameMode}
           sortOrder={settings.librarySort}
+          backdropMode={settings.overlayBackdropMode}
           isStandaloneOverlay={false}
           onLaunchItem={handleDoubleClickGame}
           onClose={handleCloseOverlay}
@@ -2818,6 +2821,7 @@ export default function App() {
           showLabels={settings.directOverlayShowLabels}
           iconFrameMode={settings.iconFrameMode}
           sortOrder={settings.librarySort}
+          backdropMode={settings.overlayBackdropMode}
           isStandaloneOverlay={false}
           onLaunchItem={handleDoubleClickGame}
           onClose={handleCloseOverlay}

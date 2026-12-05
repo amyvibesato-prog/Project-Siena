@@ -10,6 +10,7 @@ import type {
   GameProject,
   IconFrameMode,
   LibrarySortOrder,
+  OverlayBackdropMode,
   SavedAccentSwatch,
   StartupViewOption,
 } from '../types/bridge';
@@ -90,6 +91,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   devModeEnabled: false,
   overlayEnabled: false,
   overlayShortcut: DEFAULT_OVERLAY_SHORTCUT,
+  overlayBackdropMode: 'transparent',
   overlayLeftCategoryIds: [BUILTIN_GAMES_CATEGORY_ID],
   overlayRightCategoryIds: [BUILTIN_APPS_CATEGORY_ID],
   builtInCategoryCovers: {
@@ -229,6 +231,10 @@ export function normalizeAppSettings(
     raw?.overlayShortcut,
     DEFAULT_OVERLAY_SHORTCUT
   );
+  const overlayBackdropMode: OverlayBackdropMode =
+    raw?.overlayBackdropMode === 'dim' || raw?.overlayBackdropMode === 'blur'
+      ? raw.overlayBackdropMode
+      : 'transparent';
   const overlayLeftCategoryIds = normalizeCategoryIdList(
     raw?.overlayLeftCategoryIds,
     DEFAULT_APP_SETTINGS.overlayLeftCategoryIds
@@ -340,6 +346,7 @@ export function normalizeAppSettings(
     devModeEnabled,
     overlayEnabled,
     overlayShortcut,
+    overlayBackdropMode,
     overlayLeftCategoryIds,
     overlayRightCategoryIds,
     builtInCategoryCovers,
