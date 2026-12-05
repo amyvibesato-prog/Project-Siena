@@ -4,6 +4,7 @@ import {
   FolderKanban,
   Gamepad2,
   ImagePlus,
+  Keyboard,
   Upload,
   X,
 } from 'lucide-react';
@@ -12,11 +13,16 @@ import type {
   LibraryItemType,
   ToastItem,
 } from '../types/bridge';
+import {
+  buildOverlayShortcutFromEvent,
+  formatOverlayShortcutLabel,
+} from '../utils/overlay';
 
 export interface CategoryFormValues {
   name: string;
   defaultItemType: LibraryItemType;
   coverDataUrl: string | null;
+  shortcut: string | null;
 }
 
 interface CategoryFormModalProps {
@@ -41,12 +47,14 @@ function buildInitialCategoryValues(
       defaultItemType:
         initialCategory.defaultItemType === 'game' ? 'game' : 'app',
       coverDataUrl: initialCategory.coverDataUrl ?? null,
+      shortcut: initialCategory.shortcut ?? null,
     };
   }
   return {
     name: '',
     defaultItemType: 'app',
     coverDataUrl: null,
+    shortcut: null,
   };
 }
 
@@ -65,6 +73,7 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
   const [nameError, setNameError] = useState<string | null>(null);
   const [coverError, setCoverError] = useState<string | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [isRecordingShortcut, setIsRecordingShortcut] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const nameInputRef = useRef<HTMLInputElement | null>(null);
@@ -78,6 +87,7 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
       setNameError(null);
       setCoverError(null);
       setIsDragOver(false);
+      setIsRecordingShortcut(false);
       setIsSubmitting(false);
       window.setTimeout(() => {
         nameInputRef.current?.focus();
@@ -132,6 +142,37 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
     return () => window.removeEventListener('paste', handlePaste);
   }, [isOpen, loadImageFileAsCover]);
 
+  useEffect(() => {
+    if (!isRecordingShortcut) return;
+
+    const handleCaptureKeyDown = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (e.code === 'Escape') {
+        setIsRecordingShortcut(false);
+        return;
+      }
+
+      const built = buildOverlayShortcutFromEvent(e);
+      if (!built) return;
+
+      setIsRecordingShortcut(false);
+      setValues((prev) => ({ ...prev, shortcut: built }));
+    };
+
+    window.addEventListener('keydown', handleCaptureKeyDown, true);
+    return () => window.removeEventListener('keydown', handleCaptureKeyDown, true);
+  }, [isRecordingShortcut]);
+
+  const conflictingCategory = values.shortcut
+    ? existingCategories.find(
+        (cat) =>
+          cat.id !== (mode === 'edit' ? initialCategory?.id : undefined) &&
+          cat.shortcut === values.shortcut
+      ) ?? null
+    : null;
+
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -166,6 +207,7 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
         name: trimmedName,
         defaultItemType: values.defaultItemType,
         coverDataUrl: values.coverDataUrl,
+        shortcut: values.shortcut,
       });
     } finally {
       setIsSubmitting(false);
@@ -414,6 +456,60 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
                     Визначає, що відкриватиметься першим при додаванні нового
                     ярлика всередині цієї категорії. Усередині категорії можна
                     тримати як програми, так і ігри.
+                  </p>
+                </div>
+
+                {/* Category Shortcut Recorder */}
+                <div className="flex flex-col gap-2">
+                  <span className="text-[12.5px] font-medium text-[var(--siena-text-secondary)]">
+                    Гаряча клавіша швидкого переходу
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      data-testid="category-shortcut-record-btn"
+                      onClick={() => setIsRecordingShortcut((prev) => !prev)}
+                      className={`flex-1 sm:flex-none px-3.5 py-2 rounded-xl border text-[12.5px] font-medium inline-flex items-center justify-center gap-2 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)] ${
+                        isRecordingShortcut
+                          ? 'bg-[rgba(var(--siena-accent-rgb),0.18)] border-[var(--siena-accent)] text-[var(--siena-accent-text)] animate-pulse'
+                          : 'bg-[var(--siena-surface-inset)] hover:bg-[var(--siena-surface-2-hover)] border-[var(--siena-border)] text-[var(--siena-text-secondary)]'
+                      }`}
+                    >
+                      <Keyboard
+                        className="w-3.5 h-3.5 text-[var(--siena-accent)] shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {isRecordingShortcut
+                          ? 'Натисніть комбінацію (Esc — скасувати)...'
+                          : values.shortcut
+                            ? formatOverlayShortcutLabel(values.shortcut)
+                            : 'Призначити клавішу'}
+                      </span>
+                    </button>
+                    {values.shortcut && (
+                      <button
+                        type="button"
+                        data-testid="category-shortcut-clear-btn"
+                        onClick={() => {
+                          setIsRecordingShortcut(false);
+                          setValues((prev) => ({ ...prev, shortcut: null }));
+                        }}
+                        title="Прибрати гарячу клавішу"
+                        aria-label="Прибрати гарячу клавішу"
+                        className="p-2 rounded-xl bg-[var(--siena-surface-inset)] hover:bg-rose-500/15 border border-[var(--siena-border)] hover:border-rose-500/35 text-[var(--siena-text-subtle)] hover:text-rose-300 transition-colors"
+                      >
+                        <X className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                  {conflictingCategory && (
+                    <p className="text-[11.5px] text-amber-400 leading-snug">
+                      Ця комбінація вже використовується в категорії «{conflictingCategory.name}».
+                    </p>
+                  )}
+                  <p className="text-[11.5px] text-[var(--siena-text-muted)] leading-snug">
+                    Наприклад, Alt + 1..0. Працює як всередині лаунчера, так і глобально в Windows.
                   </p>
                 </div>
               </div>

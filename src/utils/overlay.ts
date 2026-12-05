@@ -202,12 +202,41 @@ export function formatParsedShortcut(parsed: ParsedShortcut): string {
   return parts.join('+');
 }
 
+export function normalizeOptionalShortcut(raw?: string | null): string | null {
+  const parsed = parseOverlayShortcut(raw);
+  return parsed ? formatParsedShortcut(parsed) : null;
+}
+
 export function normalizeOverlayShortcut(
   raw?: string | null,
   fallback: string = DEFAULT_OVERLAY_SHORTCUT
 ): string {
   const parsed = parseOverlayShortcut(raw);
   return parsed ? formatParsedShortcut(parsed) : fallback;
+}
+
+export type CategoryShortcutTarget =
+  | { kind: 'games' }
+  | { kind: 'apps' }
+  | { kind: 'category'; categoryId: string };
+
+export function resolveCategoryShortcutTarget(
+  e: KeyboardShortcutEventLike,
+  categories: CustomCategory[],
+  builtInShortcuts?: { games?: string | null; apps?: string | null } | null
+): CategoryShortcutTarget | null {
+  if (builtInShortcuts?.games && matchesOverlayShortcut(e, builtInShortcuts.games)) {
+    return { kind: 'games' };
+  }
+  if (builtInShortcuts?.apps && matchesOverlayShortcut(e, builtInShortcuts.apps)) {
+    return { kind: 'apps' };
+  }
+  for (const cat of categories) {
+    if (cat.shortcut && matchesOverlayShortcut(e, cat.shortcut)) {
+      return { kind: 'category', categoryId: cat.id };
+    }
+  }
+  return null;
 }
 
 export function buildOverlayShortcutFromEvent(

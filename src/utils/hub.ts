@@ -4,6 +4,7 @@ import type {
   LibraryItemType,
   SaveMode,
 } from '../types/bridge';
+import { normalizeOptionalShortcut } from './overlay';
 import { toSafeSlug } from './slug';
 
 /**
@@ -77,6 +78,7 @@ export function normalizeCustomCategory(
         ? raw.coverDataUrl
         : null,
     defaultItemType: raw.defaultItemType === 'game' ? 'game' : 'app',
+    shortcut: normalizeOptionalShortcut(raw.shortcut),
     createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : now,
     updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : now,
   };

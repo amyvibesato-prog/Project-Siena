@@ -15,6 +15,7 @@ export interface CustomCategory {
   name: string;
   coverDataUrl: string | null;
   defaultItemType: LibraryItemType;
+  shortcut?: string | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -101,6 +102,11 @@ export interface BuiltInCategoryCovers {
   apps: string | null;
 }
 
+export interface BuiltInCategoryShortcuts {
+  games: string | null;
+  apps: string | null;
+}
+
 export type OverlayModeVariant = 'vertical_line' | 'direct_dock';
 
 export type OverlayBackdropMode = 'transparent' | 'dim' | 'blur';
@@ -147,6 +153,7 @@ export interface AppSettings {
   overlayLeftCategoryIds: string[];
   overlayRightCategoryIds: string[];
   builtInCategoryCovers?: BuiltInCategoryCovers;
+  builtInCategoryShortcuts?: BuiltInCategoryShortcuts;
   directOverlayEnabled: boolean;
   directOverlayShortcut: string;
   directOverlaySourceType: DirectOverlaySourceType;

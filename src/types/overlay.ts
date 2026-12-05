@@ -10,4 +10,5 @@ export interface OverlayBridge {
     shortcut: string,
     enabled: boolean
   ) => Promise<void>;
+  onNavigateCategory?: (listener: (targetId: string) => void) => () => void;
 }

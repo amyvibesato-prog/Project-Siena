@@ -65,8 +65,10 @@ import {
   shortHash,
 } from './utils/bridgeEngine';
 import {
+  BUILTIN_APPS_CATEGORY_ID,
   BUILTIN_GAMES_CATEGORY_ID,
   matchesOverlayShortcut,
+  resolveCategoryShortcutTarget,
 } from './utils/overlay';
 import { relocateCategoryLaunchTargets } from './utils/launchTarget';
 import { DEFAULT_APP_SETTINGS, sortGames } from './utils/settings';
@@ -763,6 +765,7 @@ export default function App() {
         slug: toSafeSlug(values.name, categoryModalState.category.slug),
         defaultItemType: values.defaultItemType,
         coverDataUrl: values.coverDataUrl,
+        shortcut: values.shortcut,
         updatedAt: now,
       };
       const saved = await bridgeAdapter.saveCategory(updatedCategory);
@@ -780,6 +783,7 @@ export default function App() {
       name: values.name,
       defaultItemType: values.defaultItemType,
       coverDataUrl: values.coverDataUrl,
+      shortcut: values.shortcut,
       createdAt: now,
       updatedAt: now,
     };
@@ -2006,6 +2010,25 @@ export default function App() {
         return;
       }
 
+      if (!isTyping && !hasOpenModal) {
+        const categoryTarget = resolveCategoryShortcutTarget(
+          e,
+          categories,
+          settings.builtInCategoryShortcuts
+        );
+        if (categoryTarget) {
+          e.preventDefault();
+          if (categoryTarget.kind === 'games') {
+            handleSelectView('library');
+          } else if (categoryTarget.kind === 'apps') {
+            handleSelectView('apps');
+          } else {
+            handleOpenCategory(categoryTarget.categoryId);
+          }
+          return;
+        }
+      }
+
       const command = resolveKeyboardShortcut(e, {
         activeView,
         hasOpenModal,
@@ -2133,6 +2156,9 @@ export default function App() {
     settings.overlayShortcut,
     settings.directOverlayEnabled,
     settings.directOverlayShortcut,
+    settings.builtInCategoryShortcuts,
+    categories,
+    handleOpenCategory,
     deleteGameTarget,
     confirmDialog,
     pendingConflict,
@@ -2251,6 +2277,48 @@ export default function App() {
       );
     },
     [settings]
+  );
+
+  useEffect(() => {
+    const unsubscribe = window.sienaDesktop?.overlay?.onNavigateCategory?.(
+      (targetId) => {
+        setActiveOverlayMode(null);
+        setIslandExpanded(false);
+        if (targetId === BUILTIN_GAMES_CATEGORY_ID) {
+          handleSelectView('library');
+        } else if (targetId === BUILTIN_APPS_CATEGORY_ID) {
+          handleSelectView('apps');
+        } else {
+          handleOpenCategory(targetId);
+        }
+      }
+    );
+    return () => {
+      unsubscribe?.();
+    };
+  }, [handleSelectView, handleOpenCategory]);
+
+  const handleUpdateBuiltInCategoryShortcut = useCallback(
+    async (kind: 'games' | 'apps', shortcut: string | null) => {
+      const nextSettings: AppSettings = {
+        ...settings,
+        builtInCategoryShortcuts: {
+          games: settings.builtInCategoryShortcuts?.games ?? null,
+          apps: settings.builtInCategoryShortcuts?.apps ?? null,
+          [kind]: shortcut,
+        },
+      };
+      const saved = await bridgeAdapter.saveSettings(nextSettings);
+      setSettings(saved);
+      const label = kind === 'games' ? 'Ігри' : 'Програми';
+      pushToast(
+        shortcut
+          ? `Гарячу клавішу для «${label}» оновлено`
+          : `Гарячу клавішу для «${label}» прибрано`,
+        shortcut ? 'success' : 'info'
+      );
+    },
+    [settings, pushToast]
   );
 
   const handleUpdateBuiltInCategoryCover = useCallback(
@@ -2927,6 +2995,7 @@ export default function App() {
                 setConfirmDialog({ type: 'delete_category', category })
               }
               onUpdateBuiltInCategoryCover={handleUpdateBuiltInCategoryCover}
+              onUpdateBuiltInCategoryShortcut={handleUpdateBuiltInCategoryShortcut}
               onUpdateCustomCategoryCover={handleUpdateCustomCategoryCover}
               onToggleDevMode={handleToggleDevMode}
               onSeedDemoProjects={handleSeedDemoProjects}

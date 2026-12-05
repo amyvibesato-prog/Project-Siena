@@ -296,6 +296,73 @@ function registerOverlayShortcut(
   }
 }
 
+function focusMainWindowAndNavigateCategory(targetId: string): void {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createMainWindow();
+  }
+  if (!mainWindow) return;
+
+  if (mainWindow.isMinimized()) {
+    mainWindow.restore();
+  }
+  mainWindow.show();
+  mainWindow.focus();
+
+  if (mainWindow.webContents.isLoading()) {
+    mainWindow.webContents.once('did-finish-load', () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('siena:navigate-category', targetId);
+      }
+    });
+  } else {
+    mainWindow.webContents.send('siena:navigate-category', targetId);
+  }
+}
+
+let registeredCategoryAccelerators: string[] = [];
+
+function syncCategoryShortcuts(): void {
+  for (const accel of registeredCategoryAccelerators) {
+    try {
+      globalShortcut.unregister(accel);
+    } catch {
+      // Ignore
+    }
+  }
+  registeredCategoryAccelerators = [];
+
+  const reserved = new Set<string>(
+    [registeredOverlayAccelerator, registeredDirectOverlayAccelerator].filter(
+      (x): x is string => Boolean(x)
+    )
+  );
+
+  const settings = store.getSettings();
+  const categories = store.listCategories();
+  const entries: Array<{ shortcut: string | null | undefined; targetId: string }> = [
+    { shortcut: settings.builtInCategoryShortcuts?.games, targetId: '__games__' },
+    { shortcut: settings.builtInCategoryShortcuts?.apps, targetId: '__apps__' },
+    ...categories.map((cat) => ({ shortcut: cat.shortcut, targetId: cat.id })),
+  ];
+
+  for (const entry of entries) {
+    if (!entry.shortcut) continue;
+    const accel = toElectronAccelerator(entry.shortcut);
+    if (!accel || reserved.has(accel)) continue;
+    reserved.add(accel);
+    try {
+      const ok = globalShortcut.register(accel, () => {
+        focusMainWindowAndNavigateCategory(entry.targetId);
+      });
+      if (ok) {
+        registeredCategoryAccelerators.push(accel);
+      }
+    } catch {
+      // Ignore if bound by another app
+    }
+  }
+}
+
 function syncAllOverlayShortcutsFromSettings(): void {
   const settings = store.getSettings();
   registerOverlayShortcut('vertical', settings.overlayShortcut, settings.overlayEnabled);
@@ -304,6 +371,7 @@ function syncAllOverlayShortcutsFromSettings(): void {
     settings.directOverlayShortcut,
     settings.directOverlayEnabled
   );
+  syncCategoryShortcuts();
 }
 
 function syncLaunchAtStartupSetting(): void {
@@ -540,12 +608,15 @@ function registerIpcHandlers(): void {
     (_e, id: string, options?: DeleteGameOptions) => store.deleteGame(id, options)
   );
   ipcMain.handle('bridge:listCategories', () => store.listCategories());
-  ipcMain.handle('bridge:saveCategory', (_e, category: CustomCategory) =>
-    store.saveCategory(category)
-  );
-  ipcMain.handle('bridge:deleteCategory', (_e, categoryId: string) =>
-    store.deleteCategory(categoryId)
-  );
+  ipcMain.handle('bridge:saveCategory', (_e, category: CustomCategory) => {
+    const saved = store.saveCategory(category);
+    syncCategoryShortcuts();
+    return saved;
+  });
+  ipcMain.handle('bridge:deleteCategory', (_e, categoryId: string) => {
+    store.deleteCategory(categoryId);
+    syncCategoryShortcuts();
+  });
   ipcMain.handle('bridge:listProfiles', (_e, gameId: string) =>
     store.listProfiles(gameId)
   );

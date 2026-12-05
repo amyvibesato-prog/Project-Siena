@@ -134,6 +134,10 @@ interface SettingsViewProps {
     kind: 'games' | 'apps',
     coverDataUrl: string | null
   ) => Promise<void>;
+  onUpdateBuiltInCategoryShortcut?: (
+    kind: 'games' | 'apps',
+    shortcut: string | null
+  ) => Promise<void>;
   onUpdateCustomCategoryCover?: (
     category: CustomCategory,
     coverDataUrl: string | null
@@ -221,6 +225,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onEditCategory,
   onDeleteCategory,
   onUpdateBuiltInCategoryCover,
+  onUpdateBuiltInCategoryShortcut,
   onUpdateCustomCategoryCover,
   onToggleDevMode,
   onSeedDemoProjects,
@@ -250,6 +255,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [isRecordingShortcut, setIsRecordingShortcut] = useState(false);
   const [isRecordingDirectShortcut, setIsRecordingDirectShortcut] =
     useState(false);
+  const [recordingBuiltInShortcutTarget, setRecordingBuiltInShortcutTarget] =
+    useState<'games' | 'apps' | null>(null);
   const [customListSearch, setCustomListSearch] = useState('');
   const [viewportSize, setViewportSize] = useState(() => ({
     width: typeof window !== 'undefined' ? window.innerWidth : 1440,
@@ -294,7 +301,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   }, [categories, startupCategoryId]);
 
   useEffect(() => {
-    if (!isRecordingShortcut && !isRecordingDirectShortcut) return;
+    if (
+      !isRecordingShortcut &&
+      !isRecordingDirectShortcut &&
+      !recordingBuiltInShortcutTarget
+    ) {
+      return;
+    }
 
     const handleCaptureKeyDown = (e: KeyboardEvent) => {
       e.preventDefault();
@@ -303,6 +316,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       if (e.code === 'Escape') {
         setIsRecordingShortcut(false);
         setIsRecordingDirectShortcut(false);
+        setRecordingBuiltInShortcutTarget(null);
         return;
       }
 
@@ -311,7 +325,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         return;
       }
 
-      if (isRecordingDirectShortcut) {
+      if (recordingBuiltInShortcutTarget) {
+        const target = recordingBuiltInShortcutTarget;
+        setRecordingBuiltInShortcutTarget(null);
+        void onUpdateBuiltInCategoryShortcut?.(target, built);
+      } else if (isRecordingDirectShortcut) {
         setIsRecordingDirectShortcut(false);
         void onUpdateOverlaySettings?.({
           directOverlayShortcut: built,
@@ -326,7 +344,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
     window.addEventListener('keydown', handleCaptureKeyDown, true);
     return () => window.removeEventListener('keydown', handleCaptureKeyDown, true);
-  }, [isRecordingShortcut, isRecordingDirectShortcut, onUpdateOverlaySettings]);
+  }, [
+    isRecordingShortcut,
+    isRecordingDirectShortcut,
+    recordingBuiltInShortcutTarget,
+    onUpdateOverlaySettings,
+    onUpdateBuiltInCategoryShortcut,
+  ]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -1643,6 +1667,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   name: 'Ігри',
                   count: items.filter((item) => item.itemType !== 'app').length,
                   coverDataUrl: settings.builtInCategoryCovers?.games ?? null,
+                  shortcut: settings.builtInCategoryShortcuts?.games ?? null,
                   Icon: Gamepad2,
                 },
                 {
@@ -1650,10 +1675,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   name: 'Програми',
                   count: items.filter((item) => item.itemType === 'app').length,
                   coverDataUrl: settings.builtInCategoryCovers?.apps ?? null,
+                  shortcut: settings.builtInCategoryShortcuts?.apps ?? null,
                   Icon: AppWindow,
                 },
               ] as const
-            ).map(({ key, name, count, coverDataUrl, Icon }) => (
+            ).map(({ key, name, count, coverDataUrl, shortcut, Icon }) => (
               <div
                 key={key}
                 data-testid={`settings-builtin-category-${key}`}
@@ -1685,7 +1711,49 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                  {onUpdateBuiltInCategoryShortcut && (
+                    <>
+                      <button
+                        type="button"
+                        data-testid={`settings-builtin-shortcut-${key}`}
+                        onClick={() =>
+                          setRecordingBuiltInShortcutTarget((prev) =>
+                            prev === key ? null : key
+                          )
+                        }
+                        title="Призначити гарячу клавішу для швидкого переходу"
+                        className={`px-2.5 py-1.5 rounded-lg border text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)] ${
+                          recordingBuiltInShortcutTarget === key
+                            ? 'bg-[rgba(var(--siena-accent-rgb),0.18)] border-[var(--siena-accent)] text-[var(--siena-accent-text)] animate-pulse'
+                            : 'bg-[var(--siena-surface)] hover:bg-[var(--siena-surface-2-hover)] border-[var(--siena-border)] text-[var(--siena-text-secondary)]'
+                        }`}
+                      >
+                        <Keyboard
+                          className="w-3.5 h-3.5 text-[var(--siena-accent)]"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {recordingBuiltInShortcutTarget === key
+                            ? 'Натисніть...'
+                            : shortcut
+                              ? formatOverlayShortcutLabel(shortcut)
+                              : 'Хоткей'}
+                        </span>
+                      </button>
+                      {shortcut && (
+                        <button
+                          type="button"
+                          data-testid={`settings-builtin-shortcut-reset-${key}`}
+                          aria-label={`Прибрати гарячу клавішу для ${name}`}
+                          onClick={() => void onUpdateBuiltInCategoryShortcut(key, null)}
+                          className="p-2 rounded-lg bg-[var(--siena-surface)] hover:bg-rose-500/15 border border-[var(--siena-border)] hover:border-rose-500/35 text-[var(--siena-text-subtle)] hover:text-rose-300 light:hover:text-rose-600 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-rose-400"
+                        >
+                          <X className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      )}
+                    </>
+                  )}
                   {onUpdateBuiltInCategoryCover && (
                     <button
                       type="button"

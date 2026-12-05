@@ -14,6 +14,7 @@ import {
   formatOverlayShortcutLabel,
   matchesOverlayShortcut,
   normalizeOverlayShortcut,
+  resolveCategoryShortcutTarget,
   resolveDirectDockItems,
   resolveOverlayCategoriesList,
   resolveOverlayCategory,
@@ -84,6 +85,45 @@ test('overlay shortcut parsing, formatting, capture, and matching work layout-in
       'Alt+KeyQ'
     ),
     true
+  );
+
+  // Built-in & custom category shortcut matching (Alt+1..0)
+  const testCats: CustomCategory[] = [
+    {
+      id: 'cat-work',
+      slug: 'work',
+      name: 'Робота',
+      coverDataUrl: null,
+      defaultItemType: 'app',
+      shortcut: 'Alt+Digit3',
+      createdAt: 1,
+      updatedAt: 1,
+    },
+  ];
+  const testBuiltIn = { games: 'Alt+Digit1', apps: 'Alt+Digit2' };
+  assert.deepEqual(
+    resolveCategoryShortcutTarget(
+      { code: 'Digit1', ctrlKey: false, metaKey: false, altKey: true, shiftKey: false },
+      testCats,
+      testBuiltIn
+    ),
+    { kind: 'games' }
+  );
+  assert.deepEqual(
+    resolveCategoryShortcutTarget(
+      { code: 'Digit2', ctrlKey: false, metaKey: false, altKey: true, shiftKey: false },
+      testCats,
+      testBuiltIn
+    ),
+    { kind: 'apps' }
+  );
+  assert.deepEqual(
+    resolveCategoryShortcutTarget(
+      { code: 'Digit3', ctrlKey: false, metaKey: false, altKey: true, shiftKey: false },
+      testCats,
+      testBuiltIn
+    ),
+    { kind: 'category', categoryId: 'cat-work' }
   );
 });
 

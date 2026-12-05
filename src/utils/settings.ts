@@ -24,6 +24,7 @@ import {
   BUILTIN_GAMES_CATEGORY_ID,
   DEFAULT_DIRECT_OVERLAY_SHORTCUT,
   DEFAULT_OVERLAY_SHORTCUT,
+  normalizeOptionalShortcut,
   normalizeOverlayShortcut,
 } from './overlay';
 
@@ -97,6 +98,10 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   overlayLeftCategoryIds: [BUILTIN_GAMES_CATEGORY_ID],
   overlayRightCategoryIds: [BUILTIN_APPS_CATEGORY_ID],
   builtInCategoryCovers: {
+    games: null,
+    apps: null,
+  },
+  builtInCategoryShortcuts: {
     games: null,
     apps: null,
   },
@@ -251,6 +256,10 @@ export function normalizeAppSettings(
     games: normalizeCoverDataUrl(raw?.builtInCategoryCovers?.games),
     apps: normalizeCoverDataUrl(raw?.builtInCategoryCovers?.apps),
   };
+  const builtInCategoryShortcuts = {
+    games: normalizeOptionalShortcut(raw?.builtInCategoryShortcuts?.games),
+    apps: normalizeOptionalShortcut(raw?.builtInCategoryShortcuts?.apps),
+  };
 
   const directOverlayEnabled = raw?.directOverlayEnabled === true;
   const directOverlayShortcut = normalizeOverlayShortcut(
@@ -361,6 +370,7 @@ export function normalizeAppSettings(
     overlayLeftCategoryIds,
     overlayRightCategoryIds,
     builtInCategoryCovers,
+    builtInCategoryShortcuts,
     directOverlayEnabled,
     directOverlayShortcut,
     directOverlaySourceType,

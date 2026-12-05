@@ -125,6 +125,15 @@ const overlay: OverlayBridge = {
     ipcRenderer.invoke('overlay:updateShortcut', shortcut, enabled),
   updateDirectOverlayShortcut: (shortcut: string, enabled: boolean) =>
     ipcRenderer.invoke('overlay:updateDirectShortcut', shortcut, enabled),
+  onNavigateCategory: (listener: (targetId: string) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, targetId: string) => {
+      listener(targetId);
+    };
+    ipcRenderer.on('siena:navigate-category', handler);
+    return () => {
+      ipcRenderer.removeListener('siena:navigate-category', handler);
+    };
+  },
 };
 
 const updater: UpdaterBridge = {

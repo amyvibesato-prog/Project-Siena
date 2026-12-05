@@ -20,6 +20,7 @@ import {
   formatCategoryLastCaption,
   getCategoryPreviewItem,
 } from '../utils/hub';
+import { formatOverlayShortcutLabel } from '../utils/overlay';
 
 interface CategoriesViewProps {
   categories: CustomCategory[];
@@ -177,6 +178,14 @@ const CategoryPortalCard: React.FC<CategoryPortalCardProps> = ({
           >
             {countLabel}
           </span>
+          {category.shortcut && (
+            <kbd
+              data-testid={`category-shortcut-badge-${category.id}`}
+              className="px-2.5 py-1 rounded-full bg-[#0B0D12]/80 backdrop-blur-md border border-[rgba(var(--siena-accent-rgb),0.45)] text-[11px] font-mono font-medium text-[var(--siena-accent-light)] whitespace-nowrap"
+            >
+              {formatOverlayShortcutLabel(category.shortcut)}
+            </kbd>
+          )}
         </div>
 
         {/* Bottom Row: Category Name + Last Launched Caption */}
