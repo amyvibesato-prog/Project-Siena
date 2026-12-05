@@ -248,6 +248,12 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
       data-testid="quick-overlay-root"
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
+      onContextMenu={(e) => {
+        if (activeCategory) {
+          e.preventDefault();
+          handleBackToLine();
+        }
+      }}
       className={`fixed inset-0 z-50 overflow-hidden select-none ${rootBgClass}`}
     >
       {isStandaloneOverlay && backdropMode === 'blur' && backdropSnapshot && (
@@ -363,8 +369,12 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
               className="my-auto max-w-4xl w-full py-6 px-4 flex flex-wrap items-center justify-center gap-6"
             >
               {activeCategory.items.map((item, index) => {
+                const tileImageSrc =
+                  (typeof item.iconDataUrl === 'string' &&
+                    item.iconDataUrl.trim()) ||
+                  item.coverDataUrl;
                 const iconFrame = getAppIconFramePresentation(
-                  item,
+                  { itemType: item.itemType, coverDataUrl: tileImageSrc },
                   iconFrameMode
                 );
                 return (
@@ -383,32 +393,46 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
                   >
                     <div
                       data-icon-frame={
-                        iconFrame.useZoomCrop
-                          ? 'obsidian_badge'
-                          : 'ambient_poster'
+                        iconFrame.isBorderless
+                          ? 'borderless'
+                          : iconFrame.useZoomCrop
+                            ? 'obsidian_badge'
+                            : 'ambient_poster'
                       }
                       className={`relative w-24 h-24 sm:w-28 sm:h-28 ${
                         iconFrame.isObsidianBadge
                           ? 'rounded-[21.5%]'
                           : 'rounded-2xl'
-                      } overflow-hidden shadow-[0_14px_34px_rgba(0,0,0,0.65)] ring-1 transition-all duration-150 group-hover:scale-105 group-focus-visible:ring-2 group-focus-visible:ring-[var(--siena-accent)] ${
-                        iconFrame.isObsidianBadge
-                          ? 'bg-[#121723]'
-                          : 'bg-[#131720]/90'
-                      } ${
-                        item.isMissing
-                          ? 'ring-rose-500/60 group-hover:ring-2 group-hover:ring-rose-400'
-                          : iconFrame.isObsidianBadge
-                            ? 'ring-white/[0.14] group-hover:ring-2 group-hover:ring-[var(--siena-accent)]'
-                            : 'ring-white/15 group-hover:ring-2 group-hover:ring-[var(--siena-accent)]'
+                      } overflow-hidden transition-all duration-150 group-hover:scale-105 ${
+                        iconFrame.isBorderless
+                          ? `bg-transparent shadow-none ring-0 ${
+                              item.isMissing
+                                ? 'ring-2 ring-rose-500/75'
+                                : 'group-focus-visible:ring-2 group-focus-visible:ring-[var(--siena-accent)]'
+                            }`
+                          : `shadow-[0_14px_34px_rgba(0,0,0,0.65)] ring-1 group-focus-visible:ring-2 group-focus-visible:ring-[var(--siena-accent)] ${
+                              iconFrame.isObsidianBadge
+                                ? 'bg-[#121723]'
+                                : 'bg-[#131720]/90'
+                            } ${
+                              item.isMissing
+                                ? 'ring-rose-500/60 group-hover:ring-2 group-hover:ring-rose-400'
+                                : iconFrame.isObsidianBadge
+                                  ? 'ring-white/[0.14] group-hover:ring-2 group-hover:ring-[var(--siena-accent)]'
+                                  : 'ring-white/15 group-hover:ring-2 group-hover:ring-[var(--siena-accent)]'
+                            }`
                       }`}
                     >
-                      {item.coverDataUrl ? (
+                      {tileImageSrc ? (
                         <img
-                          src={item.coverDataUrl}
+                          src={tileImageSrc}
                           alt={item.name}
                           referrerPolicy="no-referrer"
-                          className={`w-full h-full object-cover object-center ${
+                          className={`w-full h-full ${
+                            iconFrame.isBorderless
+                              ? 'object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.5)]'
+                              : 'object-cover object-center'
+                          } ${
                             iconFrame.useZoomCrop
                               ? 'scale-[1.84] origin-center'
                               : ''

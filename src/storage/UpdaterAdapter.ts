@@ -2,7 +2,7 @@ import type { UpdaterBridge, UpdaterState } from '../types/updater';
 
 export type { UpdaterBridge, UpdaterState };
 
-export const APP_VERSION = '1.0.9';
+export const APP_VERSION = '1.1.0';
 
 export const WEB_UNSUPPORTED_UPDATER_STATE: UpdaterState = {
   status: 'unsupported',

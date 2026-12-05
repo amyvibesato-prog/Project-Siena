@@ -341,6 +341,17 @@ function setupTray(): void {
       label: 'Швидкий оверлей',
       click: () => toggleOverlayWindow('vertical_line'),
     },
+    {
+      label: 'Налаштування',
+      click: () => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          if (mainWindow.isMinimized()) mainWindow.restore();
+          mainWindow.show();
+          mainWindow.focus();
+          mainWindow.webContents.send('app:open-settings');
+        }
+      },
+    },
     { type: 'separator' },
     {
       label: 'Вийти',

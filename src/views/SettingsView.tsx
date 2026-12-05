@@ -193,6 +193,7 @@ const ICON_FRAME_MODE_OPTIONS: Array<{
 }> = [
   { value: 'ambient_poster', label: 'З розмитим фоном' },
   { value: 'obsidian_badge', label: 'Чиста іконка в обсидіані' },
+  { value: 'borderless', label: 'Без рамки' },
 ];
 
 const THEME_MODE_OPTIONS: Array<{

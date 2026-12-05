@@ -60,6 +60,7 @@ export const ALLOWED_CATEGORY_DISPLAY_MODES: readonly CategoryDisplayMode[] = [
 export const ALLOWED_ICON_FRAME_MODES: readonly IconFrameMode[] = [
   'ambient_poster',
   'obsidian_badge',
+  'borderless',
 ] as const;
 
 export const ALLOWED_ACCENT_COLOR_MODES: readonly AccentColorMode[] = [

@@ -181,6 +181,11 @@ const desktopBridge: SienaDesktopBridge = {
       return '';
     }
   },
+  onOpenSettings: (listener: () => void) => {
+    const wrapped = () => listener();
+    ipcRenderer.on('app:open-settings', wrapped);
+    return () => ipcRenderer.removeListener('app:open-settings', wrapped);
+  },
   windowControls,
 };
 

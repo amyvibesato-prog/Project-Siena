@@ -87,22 +87,36 @@ export const GameCard: React.FC<GameCardProps> = ({
 
   if (variant === 'icons') {
     const FallbackIcon = isApp ? AppWindow : Gamepad2;
+    const dedicatedIcon =
+      typeof game.iconDataUrl === 'string' && game.iconDataUrl.trim()
+        ? game.iconDataUrl.trim()
+        : null;
+    const iconSrc = dedicatedIcon ?? coverSrc;
+    const hasIconImage = Boolean(dedicatedIcon || hasCustomCover);
     const iconFrame = getAppIconFramePresentation(
       {
         itemType: game.itemType,
-        coverDataUrl: hasCustomCover ? game.coverDataUrl : null,
+        coverDataUrl: hasIconImage ? iconSrc : null,
       },
       iconFrameMode
     );
-    const iconBoxBorderClass = iconFrame.isObsidianBadge
+    const iconBoxBorderClass = iconFrame.isBorderless
       ? isMissing
         ? isSelected
-          ? 'ring-2 ring-red-500 shadow-[0_0_22px_rgba(239,68,68,0.34)]'
-          : 'ring-2 ring-red-500/80 shadow-[0_0_16px_rgba(239,68,68,0.22)] group-hover:-translate-y-0.5'
+          ? 'ring-2 ring-red-500'
+          : 'ring-2 ring-red-500/80 group-hover:-translate-y-0.5'
         : isSelected
-          ? 'ring-2 ring-[var(--siena-accent)] shadow-[0_0_24px_rgba(var(--siena-accent-rgb),0.22)]'
-          : 'ring-1 ring-[var(--siena-border-strong)] group-hover:ring-[rgba(var(--siena-accent-rgb),0.8)] group-hover:-translate-y-0.5 group-focus-visible:ring-2 group-focus-visible:ring-[var(--siena-accent)]'
-      : posterBorderClass;
+          ? 'ring-2 ring-[var(--siena-accent)]'
+          : 'group-hover:-translate-y-0.5'
+      : iconFrame.isObsidianBadge
+        ? isMissing
+          ? isSelected
+            ? 'ring-2 ring-red-500 shadow-[0_0_22px_rgba(239,68,68,0.34)]'
+            : 'ring-2 ring-red-500/80 shadow-[0_0_16px_rgba(239,68,68,0.22)] group-hover:-translate-y-0.5'
+          : isSelected
+            ? 'ring-2 ring-[var(--siena-accent)] shadow-[0_0_24px_rgba(var(--siena-accent-rgb),0.22)]'
+            : 'ring-1 ring-[var(--siena-border-strong)] group-hover:ring-[rgba(var(--siena-accent-rgb),0.8)] group-hover:-translate-y-0.5 group-focus-visible:ring-2 group-focus-visible:ring-[var(--siena-accent)]'
+        : posterBorderClass;
 
     return (
       <button
@@ -119,21 +133,31 @@ export const GameCard: React.FC<GameCardProps> = ({
       >
         <div
           data-icon-frame={
-            iconFrame.useZoomCrop ? 'obsidian_badge' : 'ambient_poster'
+            iconFrame.isBorderless
+              ? 'borderless'
+              : iconFrame.useZoomCrop
+                ? 'obsidian_badge'
+                : 'ambient_poster'
           }
           className={`relative w-full aspect-square ${
-            iconFrame.isObsidianBadge ? 'rounded-[21.5%]' : 'rounded-2xl'
-          } overflow-hidden transition-all duration-150 ${
-            iconFrame.isObsidianBadge ? 'bg-[#121723]' : 'bg-[var(--siena-surface)]'
-          } ${iconBoxBorderClass}`}
+            iconFrame.isBorderless
+              ? 'rounded-2xl bg-transparent'
+              : iconFrame.isObsidianBadge
+                ? 'rounded-[21.5%] bg-[#121723]'
+                : 'rounded-2xl bg-[var(--siena-surface)]'
+          } overflow-hidden transition-all duration-150 ${iconBoxBorderClass}`}
         >
-          {hasCustomCover ? (
+          {hasIconImage ? (
             <img
-              src={coverSrc}
+              src={iconSrc}
               alt={game.name}
               onError={() => setImgFailed(true)}
               draggable={false}
-              className={`w-full h-full object-cover object-center transition-transform duration-200 ${
+              className={`w-full h-full ${
+                iconFrame.isBorderless
+                  ? 'object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)]'
+                  : 'object-cover object-center'
+              } transition-transform duration-200 ${
                 iconFrame.useZoomCrop
                   ? isMissing
                     ? 'scale-[1.84] origin-center brightness-40 grayscale-[50%]'
@@ -146,9 +170,11 @@ export const GameCard: React.FC<GameCardProps> = ({
           ) : (
             <div
               className={`w-full h-full flex items-center justify-center transition-transform duration-200 ${
-                iconFrame.isObsidianBadge
-                  ? 'bg-[#121723]'
-                  : 'bg-[radial-gradient(circle_at_50%_35%,rgba(var(--siena-accent-rgb),0.14),rgba(19,23,32,0.96)_72%,#0B0D12_100%)] light:bg-[radial-gradient(circle_at_50%_35%,rgba(var(--siena-accent-rgb),0.16),rgba(234,238,245,0.98)_72%,#E2E8F0_100%)]'
+                iconFrame.isBorderless
+                  ? 'bg-transparent'
+                  : iconFrame.isObsidianBadge
+                    ? 'bg-[#121723]'
+                    : 'bg-[radial-gradient(circle_at_50%_35%,rgba(var(--siena-accent-rgb),0.14),rgba(19,23,32,0.96)_72%,#0B0D12_100%)] light:bg-[radial-gradient(circle_at_50%_35%,rgba(var(--siena-accent-rgb),0.16),rgba(234,238,245,0.98)_72%,#E2E8F0_100%)]'
               } ${
                 isMissing
                   ? 'opacity-45 grayscale-[50%]'

@@ -860,6 +860,7 @@ export function composeSimpleIconPosterSvgDataUrl(
 
 export interface AppIconFramePresentation {
   isObsidianBadge: boolean;
+  isBorderless: boolean;
   useZoomCrop: boolean;
 }
 
@@ -872,9 +873,11 @@ export function getAppIconFramePresentation(
   iconFrameMode: IconFrameMode = 'ambient_poster'
 ): AppIconFramePresentation {
   const isObsidianBadge = iconFrameMode === 'obsidian_badge';
+  const isBorderless = iconFrameMode === 'borderless';
   const hasCover = Boolean(item.coverDataUrl && item.coverDataUrl.trim());
   return {
     isObsidianBadge,
+    isBorderless,
     useZoomCrop: isObsidianBadge && hasCover,
   };
 }

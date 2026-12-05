@@ -745,7 +745,13 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
   }, [searchPosition]);
 
   const renderTile = (item: GameProject, index: number) => {
-    const iconFrame = getAppIconFramePresentation(item, iconFrameMode);
+    const tileImageSrc =
+      (typeof item.iconDataUrl === 'string' && item.iconDataUrl.trim()) ||
+      item.coverDataUrl;
+    const iconFrame = getAppIconFramePresentation(
+      { itemType: item.itemType, coverDataUrl: tileImageSrc },
+      iconFrameMode
+    );
     const tileFallbackIconPx = iconFrame.isObsidianBadge
       ? obsidianFallbackIconPx
       : fallbackIconPx;
@@ -784,29 +790,45 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
             <div
               ref={(el) => registerBoxRef(item.id, el)}
               data-icon-frame={
-                iconFrame.useZoomCrop ? 'obsidian_badge' : 'ambient_poster'
+                iconFrame.isBorderless
+                  ? 'borderless'
+                  : iconFrame.useZoomCrop
+                    ? 'obsidian_badge'
+                    : 'ambient_poster'
               }
               style={{
                 width: `${clampedTileSize}px`,
                 height: `${clampedTileSize}px`,
               }}
-              className={`relative ${tileBoxRadiusClass} overflow-hidden shadow-[0_14px_34px_rgba(0,0,0,0.65)] ring-1 transition-shadow duration-150 group-focus-visible:ring-2 group-focus-visible:ring-[var(--siena-accent)] ${
-                iconFrame.isObsidianBadge ? 'bg-[#121723]' : 'bg-[#131720]/90'
-              } ${
-                item.isMissing
-                  ? 'ring-rose-500/65'
-                  : iconFrame.isObsidianBadge
-                    ? 'ring-white/[0.14]'
-                    : 'ring-white/15'
+              className={`relative ${tileBoxRadiusClass} overflow-hidden transition-shadow duration-150 ${
+                iconFrame.isBorderless
+                  ? `bg-transparent shadow-none ring-0 ${
+                      item.isMissing
+                        ? 'ring-2 ring-rose-500/75'
+                        : 'group-focus-visible:ring-2 group-focus-visible:ring-[var(--siena-accent)]'
+                    }`
+                  : `shadow-[0_14px_34px_rgba(0,0,0,0.65)] ring-1 group-focus-visible:ring-2 group-focus-visible:ring-[var(--siena-accent)] ${
+                      iconFrame.isObsidianBadge ? 'bg-[#121723]' : 'bg-[#131720]/90'
+                    } ${
+                      item.isMissing
+                        ? 'ring-rose-500/65'
+                        : iconFrame.isObsidianBadge
+                          ? 'ring-white/[0.14]'
+                          : 'ring-white/15'
+                    }`
               }`}
             >
-              {item.coverDataUrl ? (
+              {tileImageSrc ? (
                 <img
-                  src={item.coverDataUrl}
+                  src={tileImageSrc}
                   alt={item.name}
                   referrerPolicy="no-referrer"
                   draggable={false}
-                  className={`w-full h-full object-cover object-center ${
+                  className={`w-full h-full ${
+                    iconFrame.isBorderless
+                      ? 'object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.5)]'
+                      : 'object-cover object-center'
+                  } ${
                     iconFrame.useZoomCrop ? 'scale-[1.84] origin-center' : ''
                   } ${item.isMissing ? 'opacity-50 grayscale-[40%]' : ''}`}
                 />

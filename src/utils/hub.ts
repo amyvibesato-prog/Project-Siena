@@ -46,6 +46,10 @@ export function normalizeLibraryItem(
     ...raw,
     itemType,
     categoryId: normalizeCategoryId(raw.categoryId),
+    iconDataUrl:
+      typeof raw.iconDataUrl === 'string' && raw.iconDataUrl.trim().length > 0
+        ? raw.iconDataUrl
+        : null,
     saveBridgeEnabled:
       itemType === 'app' ? false : (raw.saveBridgeEnabled ?? true),
     saveMode: itemType === 'app' ? 'file' : normalizeSaveMode(raw.saveMode),

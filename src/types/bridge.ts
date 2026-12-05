@@ -26,6 +26,7 @@ export interface GameProject {
   itemType: LibraryItemType;
   categoryId?: string | null;
   coverDataUrl: string | null;
+  iconDataUrl?: string | null;
   gameSaveDir: string;
   saveFileName: string;
   storageRootDir: string;
@@ -65,6 +66,7 @@ export interface GameFormValues {
   itemType: LibraryItemType;
   categoryId?: string | null;
   coverDataUrl: string | null;
+  iconDataUrl?: string | null;
   gameSaveDir: string;
   saveFileName: string;
   storageRootDir: string;
@@ -105,7 +107,7 @@ export type OverlayBackdropMode = 'transparent' | 'dim' | 'blur';
 
 export type CategoryDisplayMode = 'cards' | 'icons';
 
-export type IconFrameMode = 'ambient_poster' | 'obsidian_badge';
+export type IconFrameMode = 'ambient_poster' | 'obsidian_badge' | 'borderless';
 
 export type AccentColorMode = 'system' | 'custom';
 

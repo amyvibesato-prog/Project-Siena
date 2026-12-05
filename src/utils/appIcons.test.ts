@@ -106,13 +106,13 @@ test('composeSimpleIconPosterSvgDataUrl builds a centered 400x600 obsidian SVG d
   assert.equal(composeSimpleIconPosterSvgDataUrl('<svg></svg>', '#E5A93C'), null);
 });
 
-test('getAppIconFramePresentation applies obsidian_badge to both app and game tiles', () => {
+test('getAppIconFramePresentation applies obsidian_badge and borderless to both app and game tiles', () => {
   assert.deepEqual(
     getAppIconFramePresentation(
       { itemType: 'app', coverDataUrl: 'data:image/png;base64,AAA' },
       'obsidian_badge'
     ),
-    { isObsidianBadge: true, useZoomCrop: true }
+    { isObsidianBadge: true, isBorderless: false, useZoomCrop: true }
   );
 
   // Items without custom cover still use clean obsidian backdrop styling without zoom
@@ -121,7 +121,7 @@ test('getAppIconFramePresentation applies obsidian_badge to both app and game ti
       { itemType: 'app', coverDataUrl: null },
       'obsidian_badge'
     ),
-    { isObsidianBadge: true, useZoomCrop: false }
+    { isObsidianBadge: true, isBorderless: false, useZoomCrop: false }
   );
 
   // Games also use obsidian_badge framing in square icon/overlay tiles
@@ -130,7 +130,16 @@ test('getAppIconFramePresentation applies obsidian_badge to both app and game ti
       { itemType: 'game', coverDataUrl: 'data:image/jpeg;base64,GAME' },
       'obsidian_badge'
     ),
-    { isObsidianBadge: true, useZoomCrop: true }
+    { isObsidianBadge: true, isBorderless: false, useZoomCrop: true }
+  );
+
+  // Borderless mode removes framing and zoom crop
+  assert.deepEqual(
+    getAppIconFramePresentation(
+      { itemType: 'game', coverDataUrl: 'data:image/png;base64,GAME' },
+      'borderless'
+    ),
+    { isObsidianBadge: false, isBorderless: true, useZoomCrop: false }
   );
 
   // Ambient poster keeps original 3-layer poster uncropped
@@ -139,7 +148,7 @@ test('getAppIconFramePresentation applies obsidian_badge to both app and game ti
       { itemType: 'app', coverDataUrl: 'data:image/png;base64,AAA' },
       'ambient_poster'
     ),
-    { isObsidianBadge: false, useZoomCrop: false }
+    { isObsidianBadge: false, isBorderless: false, useZoomCrop: false }
   );
 });
 

@@ -38,6 +38,7 @@ export interface SienaDesktopBridge {
   overlay?: OverlayBridge;
   theme?: DesktopThemeBridge;
   getPathForFile?: (file: File) => string;
+  onOpenSettings?: (listener: () => void) => () => void;
   windowControls?: {
     minimize: () => void;
     maximize: () => void;

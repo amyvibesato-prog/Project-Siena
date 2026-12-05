@@ -817,6 +817,7 @@ export default function App() {
         name: values.name,
         slug: toSafeSlug(values.name, formEditingItem.slug),
         coverDataUrl: values.coverDataUrl,
+        iconDataUrl: values.iconDataUrl ?? null,
         gameSaveDir: isApp ? '' : values.gameSaveDir,
         saveFileName:
           isApp || resolvedSaveMode === 'folder' ? '' : values.saveFileName,
@@ -871,6 +872,7 @@ export default function App() {
       itemType: resolvedItemType,
       categoryId: resolvedCategoryId,
       coverDataUrl: values.coverDataUrl,
+      iconDataUrl: values.iconDataUrl ?? null,
       gameSaveDir: isApp ? '' : values.gameSaveDir,
       saveFileName:
         isApp || resolvedSaveMode === 'folder' ? '' : values.saveFileName,
@@ -1648,6 +1650,7 @@ export default function App() {
           itemType,
           categoryId,
           coverDataUrl,
+          iconDataUrl: payload.extractedIconDataUrl ?? null,
           gameSaveDir: '',
           saveFileName: '',
           storageRootDir: settings.defaultStorageRootDir,
@@ -2195,6 +2198,17 @@ export default function App() {
     },
     [pushToast]
   );
+
+  useEffect(() => {
+    const unsubscribe = window.sienaDesktop?.onOpenSettings?.(() => {
+      setActiveView('settings');
+    });
+    return () => {
+      if (typeof unsubscribe === 'function') {
+        unsubscribe();
+      }
+    };
+  }, []);
 
   const handleCloseOverlay = useCallback(() => {
     if (isStandaloneOverlay) {

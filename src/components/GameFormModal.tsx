@@ -80,6 +80,7 @@ function buildInitialValues(
       itemType,
       categoryId: prefillDraft?.categoryId ?? defaultCategoryId ?? null,
       coverDataUrl: prefillDraft?.extractedIconDataUrl ?? null,
+      iconDataUrl: prefillDraft?.extractedIconDataUrl ?? null,
       gameSaveDir: '',
       saveFileName: '',
       storageRootDir: defaultStorageRootDir || DEFAULT_STORAGE_ROOT,
@@ -95,6 +96,7 @@ function buildInitialValues(
     itemType: effectiveType,
     categoryId: game.categoryId ?? null,
     coverDataUrl: game.coverDataUrl,
+    iconDataUrl: game.iconDataUrl ?? null,
     gameSaveDir: effectiveType === 'app' ? '' : game.gameSaveDir,
     saveFileName: effectiveType === 'app' ? '' : game.saveFileName,
     storageRootDir:
@@ -152,6 +154,8 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
   );
   const [isSearchingCovers, setIsSearchingCovers] = useState(false);
   const [coverLookupEmpty, setCoverLookupEmpty] = useState(false);
+  const [isExtractingIcon, setIsExtractingIcon] = useState(false);
+  const iconFileInputRef = useRef<HTMLInputElement | null>(null);
   const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
   const [isShortcutDragOver, setIsShortcutDragOver] = useState(false);
 
@@ -1151,6 +1155,90 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                       : 'Обкладинок за цією назвою не знайдено'}
                   </p>
                 )}
+
+                {/* Dedicated Square Icon for Icons Grid & Quick Overlays */}
+                <div className="pt-2 mt-1 border-t border-[var(--siena-border)] flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-medium text-[var(--siena-text-muted)]">
+                      Окрема іконка (для швидких меню й сітки іконок)
+                    </span>
+                    {values.iconDataUrl && (
+                      <button
+                        type="button"
+                        onClick={() => updateField('iconDataUrl', null)}
+                        className="text-[11px] text-[var(--siena-text-muted)] hover:text-rose-400 transition-colors"
+                      >
+                        Очистити
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-10 h-10 rounded-xl bg-[var(--siena-surface-inset)] border border-[var(--siena-border)] overflow-hidden shrink-0 flex items-center justify-center">
+                      {values.iconDataUrl ? (
+                        <img
+                          src={values.iconDataUrl}
+                          alt=""
+                          className="w-full h-full object-contain"
+                        />
+                      ) : (
+                        <ImagePlus className="w-4 h-4 text-[var(--siena-text-muted)] opacity-60" />
+                      )}
+                    </div>
+                    <input
+                      ref={iconFileInputRef}
+                      type="file"
+                      accept="image/*"
+                      tabIndex={-1}
+                      aria-hidden="true"
+                      className="sr-only"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === 'string') {
+                            updateField('iconDataUrl', reader.result);
+                          }
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => iconFileInputRef.current?.click()}
+                      className="flex-1 px-2.5 py-1.5 rounded-lg bg-[var(--siena-surface-2)] hover:bg-[var(--siena-surface-2-hover)] border border-[var(--siena-border)] text-[11.5px] text-[var(--siena-text-secondary)] transition-colors"
+                    >
+                      Обрати файл
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isExtractingIcon || (!values.launchTarget.trim() && !values.name.trim())}
+                      onClick={() => {
+                        void (async () => {
+                          setIsExtractingIcon(true);
+                          try {
+                            const resolved = await appIconLookupAdapter.autoResolveAppIcon(
+                              values.launchTarget,
+                              values.name || 'app'
+                            );
+                            if (resolved) {
+                              updateField('iconDataUrl', resolved);
+                              onToast?.('Іконку підтягнуто', 'success');
+                            } else {
+                              onToast?.('Не вдалося знайти іконку', 'info');
+                            }
+                          } finally {
+                            setIsExtractingIcon(false);
+                          }
+                        })();
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-[var(--siena-surface-2)] hover:bg-[var(--siena-surface-2-hover)] disabled:opacity-45 border border-[var(--siena-border)] text-[11.5px] text-[var(--siena-text-secondary)] transition-colors"
+                    >
+                      {isExtractingIcon ? '...' : 'З ярлика'}
+                    </button>
+                  </div>
+                </div>
 
                 {coverError && (
                   <p className="text-[11.5px] text-rose-400 light:text-rose-600 leading-snug">
