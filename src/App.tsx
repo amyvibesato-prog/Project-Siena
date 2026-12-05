@@ -196,9 +196,18 @@ export default function App() {
   const [islandExpanded, setIslandExpanded] = useState(false);
   const [standaloneOverlayVariant, setStandaloneOverlayVariant] =
     useState<OverlayModeVariant | null>(detectStandaloneOverlayVariant);
+  const standaloneDirectCategoryId = useMemo(() => {
+    if (typeof window === 'undefined') return null;
+    const raw = new URLSearchParams(window.location.search).get('categoryId');
+    return raw && raw.trim() ? raw.trim() : null;
+  }, []);
   const isStandaloneOverlay = standaloneOverlayVariant !== null;
   const [activeOverlayMode, setActiveOverlayMode] =
     useState<OverlayModeVariant | null>(null);
+  const [
+    activeDirectOverlayCategoryOverride,
+    setActiveDirectOverlayCategoryOverride,
+  ] = useState<string | null>(null);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
   const [systemAccentHex, setSystemAccentHex] = useState<string>(DEFAULT_ACCENT_HEX);
   const [systemPrefersLight, setSystemPrefersLight] = useState<boolean>(() =>
@@ -2000,13 +2009,12 @@ export default function App() {
       ) {
         e.preventDefault();
         setIslandExpanded(false);
+        setActiveDirectOverlayCategoryOverride(null);
         setActiveOverlayMode((prev) =>
-          prev === 'direct_dock' ? null : 'direct_dock'
+          prev === 'direct_dock' && activeDirectOverlayCategoryOverride === null
+            ? null
+            : 'direct_dock'
         );
-        return;
-      }
-
-      if (activeOverlayMode !== null) {
         return;
       }
 
@@ -2018,15 +2026,29 @@ export default function App() {
         );
         if (categoryTarget) {
           e.preventDefault();
-          if (categoryTarget.kind === 'games') {
-            handleSelectView('library');
-          } else if (categoryTarget.kind === 'apps') {
-            handleSelectView('apps');
+          const targetCatId =
+            categoryTarget.kind === 'games'
+              ? BUILTIN_GAMES_CATEGORY_ID
+              : categoryTarget.kind === 'apps'
+                ? BUILTIN_APPS_CATEGORY_ID
+                : categoryTarget.categoryId;
+          setIslandExpanded(false);
+          if (
+            activeOverlayMode === 'direct_dock' &&
+            activeDirectOverlayCategoryOverride === targetCatId
+          ) {
+            setActiveOverlayMode(null);
+            setActiveDirectOverlayCategoryOverride(null);
           } else {
-            handleOpenCategory(categoryTarget.categoryId);
+            setActiveDirectOverlayCategoryOverride(targetCatId);
+            setActiveOverlayMode('direct_dock');
           }
           return;
         }
+      }
+
+      if (activeOverlayMode !== null) {
+        return;
       }
 
       const command = resolveKeyboardShortcut(e, {
@@ -2157,8 +2179,8 @@ export default function App() {
     settings.directOverlayEnabled,
     settings.directOverlayShortcut,
     settings.builtInCategoryShortcuts,
+    activeDirectOverlayCategoryOverride,
     categories,
-    handleOpenCategory,
     deleteGameTarget,
     confirmDialog,
     pendingConflict,
@@ -2279,24 +2301,26 @@ export default function App() {
     [settings]
   );
 
-  useEffect(() => {
-    const unsubscribe = window.sienaDesktop?.overlay?.onNavigateCategory?.(
-      (targetId) => {
-        setActiveOverlayMode(null);
-        setIslandExpanded(false);
-        if (targetId === BUILTIN_GAMES_CATEGORY_ID) {
-          handleSelectView('library');
-        } else if (targetId === BUILTIN_APPS_CATEGORY_ID) {
-          handleSelectView('apps');
-        } else {
-          handleOpenCategory(targetId);
-        }
-      }
-    );
-    return () => {
-      unsubscribe?.();
-    };
-  }, [handleSelectView, handleOpenCategory]);
+  const handleUpdateCustomCategoryShortcut = useCallback(
+    async (category: CustomCategory, shortcut: string | null) => {
+      const updated: CustomCategory = {
+        ...category,
+        shortcut,
+        updatedAt: Date.now(),
+      };
+      const saved = await bridgeAdapter.saveCategory(updated);
+      setCategories((prev) =>
+        prev.map((item) => (item.id === saved.id ? saved : item))
+      );
+      pushToast(
+        shortcut
+          ? `Гарячу клавішу для «${saved.name}» оновлено`
+          : `Гарячу клавішу для «${saved.name}» прибрано`,
+        shortcut ? 'success' : 'info'
+      );
+    },
+    [pushToast]
+  );
 
   const handleUpdateBuiltInCategoryShortcut = useCallback(
     async (kind: 'games' | 'apps', shortcut: string | null) => {
@@ -2398,6 +2422,7 @@ export default function App() {
       return;
     }
     setActiveOverlayMode(null);
+    setActiveDirectOverlayCategoryOverride(null);
   }, [isStandaloneOverlay]);
 
   const handleToggleDevMode = async (enabled: boolean) => {
@@ -2652,8 +2677,14 @@ export default function App() {
       <DirectDockOverlayView
         items={games}
         customCategories={categories}
-        sourceType={settings.directOverlaySourceType}
-        categoryId={settings.directOverlayCategoryId}
+        sourceType={
+          standaloneDirectCategoryId
+            ? 'category'
+            : settings.directOverlaySourceType
+        }
+        categoryId={
+          standaloneDirectCategoryId ?? settings.directOverlayCategoryId
+        }
         customItemIds={settings.directOverlayCustomItemIds}
         placement={settings.directOverlayPlacement}
         showSearch={settings.directOverlayShowSearch}
@@ -2997,6 +3028,7 @@ export default function App() {
               onUpdateBuiltInCategoryCover={handleUpdateBuiltInCategoryCover}
               onUpdateBuiltInCategoryShortcut={handleUpdateBuiltInCategoryShortcut}
               onUpdateCustomCategoryCover={handleUpdateCustomCategoryCover}
+              onUpdateCustomCategoryShortcut={handleUpdateCustomCategoryShortcut}
               onToggleDevMode={handleToggleDevMode}
               onSeedDemoProjects={handleSeedDemoProjects}
               onClearDemoProjects={handleClearDemoProjects}
@@ -3202,8 +3234,15 @@ export default function App() {
         <DirectDockOverlayView
           items={games}
           customCategories={categories}
-          sourceType={settings.directOverlaySourceType}
-          categoryId={settings.directOverlayCategoryId}
+          sourceType={
+            activeDirectOverlayCategoryOverride
+              ? 'category'
+              : settings.directOverlaySourceType
+          }
+          categoryId={
+            activeDirectOverlayCategoryOverride ??
+            settings.directOverlayCategoryId
+          }
           customItemIds={settings.directOverlayCustomItemIds}
           placement={settings.directOverlayPlacement}
           showSearch={settings.directOverlayShowSearch}

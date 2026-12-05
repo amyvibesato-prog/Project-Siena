@@ -67,6 +67,8 @@ import {
 } from '../utils/accentTheme';
 import { formatCategoryCountLabel } from '../utils/hub';
 import {
+  BUILTIN_APPS_CATEGORY_ID,
+  BUILTIN_GAMES_CATEGORY_ID,
   DIRECT_OVERLAY_SHORTCUT_PRESETS,
   OVERLAY_SHORTCUT_PRESETS,
   buildOverlayShortcutFromEvent,
@@ -141,6 +143,10 @@ interface SettingsViewProps {
   onUpdateCustomCategoryCover?: (
     category: CustomCategory,
     coverDataUrl: string | null
+  ) => Promise<void>;
+  onUpdateCustomCategoryShortcut?: (
+    category: CustomCategory,
+    shortcut: string | null
   ) => Promise<void>;
   onToggleDevMode: (enabled: boolean) => Promise<void>;
   onSeedDemoProjects: () => Promise<void>;
@@ -227,6 +233,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onUpdateBuiltInCategoryCover,
   onUpdateBuiltInCategoryShortcut,
   onUpdateCustomCategoryCover,
+  onUpdateCustomCategoryShortcut,
   onToggleDevMode,
   onSeedDemoProjects,
   onClearDemoProjects,
@@ -257,6 +264,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     useState(false);
   const [recordingBuiltInShortcutTarget, setRecordingBuiltInShortcutTarget] =
     useState<'games' | 'apps' | null>(null);
+  const [recordingDirectCategoryShortcutId, setRecordingDirectCategoryShortcutId] =
+    useState<string | null>(null);
   const [customListSearch, setCustomListSearch] = useState('');
   const [viewportSize, setViewportSize] = useState(() => ({
     width: typeof window !== 'undefined' ? window.innerWidth : 1440,
@@ -304,7 +313,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     if (
       !isRecordingShortcut &&
       !isRecordingDirectShortcut &&
-      !recordingBuiltInShortcutTarget
+      !recordingBuiltInShortcutTarget &&
+      !recordingDirectCategoryShortcutId
     ) {
       return;
     }
@@ -317,6 +327,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         setIsRecordingShortcut(false);
         setIsRecordingDirectShortcut(false);
         setRecordingBuiltInShortcutTarget(null);
+        setRecordingDirectCategoryShortcutId(null);
         return;
       }
 
@@ -325,7 +336,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         return;
       }
 
-      if (recordingBuiltInShortcutTarget) {
+      if (recordingDirectCategoryShortcutId) {
+        const targetId = recordingDirectCategoryShortcutId;
+        setRecordingDirectCategoryShortcutId(null);
+        if (targetId === BUILTIN_GAMES_CATEGORY_ID) {
+          void onUpdateBuiltInCategoryShortcut?.('games', built);
+        } else if (targetId === BUILTIN_APPS_CATEGORY_ID) {
+          void onUpdateBuiltInCategoryShortcut?.('apps', built);
+        } else {
+          const cat = categories.find((c) => c.id === targetId);
+          if (cat) {
+            void onUpdateCustomCategoryShortcut?.(cat, built);
+          }
+        }
+      } else if (recordingBuiltInShortcutTarget) {
         const target = recordingBuiltInShortcutTarget;
         setRecordingBuiltInShortcutTarget(null);
         void onUpdateBuiltInCategoryShortcut?.(target, built);
@@ -348,8 +372,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     isRecordingShortcut,
     isRecordingDirectShortcut,
     recordingBuiltInShortcutTarget,
+    recordingDirectCategoryShortcutId,
+    categories,
     onUpdateOverlaySettings,
     onUpdateBuiltInCategoryShortcut,
+    onUpdateCustomCategoryShortcut,
   ]);
 
   useEffect(() => {
@@ -2335,35 +2362,124 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
 
               {settings.directOverlaySourceType === 'category' ? (
-                <div
-                  data-testid="direct-overlay-category-picker"
-                  className="mt-3 flex flex-wrap items-center gap-1.5"
-                >
-                  {overlayCategoryOptions.map((option) => {
-                    const active =
-                      settings.directOverlayCategoryId === option.id;
-                    return (
-                      <button
-                        key={`direct-cat-${option.id}`}
-                        type="button"
-                        aria-pressed={active}
-                        data-testid={`direct-overlay-cat-${option.id}`}
-                        onClick={() =>
-                          void onUpdateOverlaySettings?.({
-                            directOverlayCategoryId: option.id,
-                          })
-                        }
-                        className={`px-3 py-1.5 rounded-full text-[12px] font-medium border transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)] ${
-                          active
-                            ? 'bg-[rgba(var(--siena-accent-rgb),0.18)] text-[var(--siena-accent-text)] border-[rgba(var(--siena-accent-rgb),0.5)]'
-                            : 'bg-[var(--siena-surface-inset)] text-[var(--siena-text-muted)] border-[var(--siena-border)] hover:text-[var(--siena-text)] hover:border-[var(--siena-border-hover)]'
-                        }`}
-                      >
-                        {option.name}
-                      </button>
-                    );
-                  })}
-                </div>
+                <>
+                  <div
+                    data-testid="direct-overlay-category-picker"
+                    className="mt-3 flex flex-wrap items-center gap-1.5"
+                  >
+                    {overlayCategoryOptions.map((option) => {
+                      const active =
+                        settings.directOverlayCategoryId === option.id;
+                      return (
+                        <button
+                          key={`direct-cat-${option.id}`}
+                          type="button"
+                          aria-pressed={active}
+                          data-testid={`direct-overlay-cat-${option.id}`}
+                          onClick={() =>
+                            void onUpdateOverlaySettings?.({
+                              directOverlayCategoryId: option.id,
+                            })
+                          }
+                          className={`px-3 py-1.5 rounded-full text-[12px] font-medium border transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)] ${
+                            active
+                              ? 'bg-[rgba(var(--siena-accent-rgb),0.18)] text-[var(--siena-accent-text)] border-[rgba(var(--siena-accent-rgb),0.5)]'
+                              : 'bg-[var(--siena-surface-inset)] text-[var(--siena-text-muted)] border-[var(--siena-border)] hover:text-[var(--siena-text)] hover:border-[var(--siena-border-hover)]'
+                          }`}
+                        >
+                          {option.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Per-category direct dock hotkeys */}
+                  <div
+                    data-testid="direct-overlay-category-hotkeys"
+                    className="mt-3 rounded-xl bg-[var(--siena-surface-inset-soft)] border border-[var(--siena-border)] p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <span className="text-[12px] font-medium text-[var(--siena-text-secondary)]">
+                        Окремі хоткеї категорій (відкривають швидку панель одразу з цією категорією)
+                      </span>
+                    </div>
+                    <div className="divide-y divide-[var(--siena-border-subtle)]">
+                      {overlayCategoryOptions.map((option) => {
+                        const isGames = option.id === BUILTIN_GAMES_CATEGORY_ID;
+                        const isApps = option.id === BUILTIN_APPS_CATEGORY_ID;
+                        const customCat =
+                          !isGames && !isApps
+                            ? categories.find((c) => c.id === option.id)
+                            : undefined;
+                        const currentShortcut = isGames
+                          ? (settings.builtInCategoryShortcuts?.games ?? null)
+                          : isApps
+                            ? (settings.builtInCategoryShortcuts?.apps ?? null)
+                            : (customCat?.shortcut ?? null);
+                        const isRecordingThis =
+                          recordingDirectCategoryShortcutId === option.id;
+
+                        return (
+                          <div
+                            key={`direct-hotkey-row-${option.id}`}
+                            className="py-2 flex items-center justify-between gap-3"
+                          >
+                            <span className="text-[12.5px] text-[var(--siena-text)] truncate">
+                              {option.name}
+                            </span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                data-testid={`direct-category-shortcut-btn-${option.id}`}
+                                onClick={() =>
+                                  setRecordingDirectCategoryShortcutId((prev) =>
+                                    prev === option.id ? null : option.id
+                                  )
+                                }
+                                className={`px-2.5 py-1 rounded-lg border text-[11.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)] ${
+                                  isRecordingThis
+                                    ? 'bg-[rgba(var(--siena-accent-rgb),0.18)] border-[var(--siena-accent)] text-[var(--siena-accent-text)] animate-pulse'
+                                    : 'bg-[var(--siena-surface)] hover:bg-[var(--siena-surface-2-hover)] border-[var(--siena-border)] text-[var(--siena-text-secondary)]'
+                                }`}
+                              >
+                                <Keyboard
+                                  className="w-3 h-3 text-[var(--siena-accent)]"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  {isRecordingThis
+                                    ? 'Натисніть...'
+                                    : currentShortcut
+                                      ? formatOverlayShortcutLabel(currentShortcut)
+                                      : 'Призначити'}
+                                </span>
+                              </button>
+                              {currentShortcut && (
+                                <button
+                                  type="button"
+                                  data-testid={`direct-category-shortcut-clear-${option.id}`}
+                                  aria-label={`Прибрати хоткей для «${option.name}»`}
+                                  onClick={() => {
+                                    if (isGames) {
+                                      void onUpdateBuiltInCategoryShortcut?.('games', null);
+                                    } else if (isApps) {
+                                      void onUpdateBuiltInCategoryShortcut?.('apps', null);
+                                    } else if (customCat) {
+                                      void onUpdateCustomCategoryShortcut?.(customCat, null);
+                                    }
+                                  }}
+                                  className="p-1.5 rounded-lg bg-[var(--siena-surface)] hover:bg-rose-500/15 border border-[var(--siena-border)] hover:border-rose-500/35 text-[var(--siena-text-subtle)] hover:text-rose-300 transition-colors"
+                                >
+                                  <X className="w-3 h-3" aria-hidden="true" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </>
               ) : (
                 <div
                   data-testid="direct-overlay-custom-list-picker"

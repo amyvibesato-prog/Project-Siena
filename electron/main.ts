@@ -78,6 +78,7 @@ let store: NativeFsStore;
 let registeredOverlayAccelerator: string | null = null;
 let registeredDirectOverlayAccelerator: string | null = null;
 let currentOverlayVariant: OverlayModeVariant = 'vertical_line';
+let currentOverlayCategoryId: string | null = null;
 let currentOverlayBackdropSnapshot: string | null = null;
 
 let updaterState: UpdaterState = {
@@ -158,6 +159,7 @@ function closeOverlayWindow(): void {
     overlayWindow.close();
   }
   overlayWindow = null;
+  currentOverlayCategoryId = null;
   currentOverlayBackdropSnapshot = null;
 }
 
@@ -183,9 +185,15 @@ async function captureDisplayBackdrop(
   }
 }
 
-async function toggleOverlayWindow(variant: OverlayModeVariant): Promise<void> {
+async function toggleOverlayWindow(
+  variant: OverlayModeVariant,
+  categoryIdOverride: string | null = null
+): Promise<void> {
   if (overlayWindow && !overlayWindow.isDestroyed()) {
-    if (currentOverlayVariant === variant) {
+    if (
+      currentOverlayVariant === variant &&
+      currentOverlayCategoryId === categoryIdOverride
+    ) {
       closeOverlayWindow();
       return;
     }
@@ -193,6 +201,7 @@ async function toggleOverlayWindow(variant: OverlayModeVariant): Promise<void> {
   }
 
   currentOverlayVariant = variant;
+  currentOverlayCategoryId = categoryIdOverride;
   const cursorPoint = screen.getCursorScreenPoint();
   const display = screen.getDisplayNearestPoint(cursorPoint);
   const { x, y, width, height } = display.bounds;
@@ -237,7 +246,9 @@ async function toggleOverlayWindow(variant: OverlayModeVariant): Promise<void> {
   overlayWindow.setAlwaysOnTop(true, 'screen-saver');
   const query =
     variant === 'direct_dock'
-      ? '?mode=overlay&variant=direct'
+      ? categoryIdOverride
+        ? `?mode=overlay&variant=direct&categoryId=${encodeURIComponent(categoryIdOverride)}`
+        : '?mode=overlay&variant=direct'
       : '?mode=overlay&variant=vertical';
   void overlayWindow.loadURL(getRendererUrl(query));
 
@@ -250,6 +261,7 @@ async function toggleOverlayWindow(variant: OverlayModeVariant): Promise<void> {
 
   overlayWindow.on('closed', () => {
     overlayWindow = null;
+    currentOverlayCategoryId = null;
     currentOverlayBackdropSnapshot = null;
   });
 }
@@ -296,29 +308,6 @@ function registerOverlayShortcut(
   }
 }
 
-function focusMainWindowAndNavigateCategory(targetId: string): void {
-  if (!mainWindow || mainWindow.isDestroyed()) {
-    createMainWindow();
-  }
-  if (!mainWindow) return;
-
-  if (mainWindow.isMinimized()) {
-    mainWindow.restore();
-  }
-  mainWindow.show();
-  mainWindow.focus();
-
-  if (mainWindow.webContents.isLoading()) {
-    mainWindow.webContents.once('did-finish-load', () => {
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('siena:navigate-category', targetId);
-      }
-    });
-  } else {
-    mainWindow.webContents.send('siena:navigate-category', targetId);
-  }
-}
-
 let registeredCategoryAccelerators: string[] = [];
 
 function syncCategoryShortcuts(): void {
@@ -352,7 +341,7 @@ function syncCategoryShortcuts(): void {
     reserved.add(accel);
     try {
       const ok = globalShortcut.register(accel, () => {
-        focusMainWindowAndNavigateCategory(entry.targetId);
+        void toggleOverlayWindow('direct_dock', entry.targetId);
       });
       if (ok) {
         registeredCategoryAccelerators.push(accel);
