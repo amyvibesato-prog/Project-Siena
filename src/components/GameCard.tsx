@@ -3,9 +3,11 @@ import { AlertTriangle, AppWindow, Gamepad2 } from 'lucide-react';
 import type {
   CategoryDisplayMode,
   GameProject,
+  IconFrameMode,
   SaveProfile,
   VirtualSaveFile,
 } from '../types/bridge';
+import { getAppIconFramePresentation } from '../utils/appIcons';
 import { analyzeGameFolderState } from '../utils/bridgeEngine';
 import { generateFallbackCover } from '../utils/defaultCovers';
 import { deriveGameSyncState } from '../utils/syncStatus';
@@ -17,6 +19,7 @@ interface GameCardProps {
   isSelected: boolean;
   variant?: CategoryDisplayMode;
   showLabel?: boolean;
+  iconFrameMode?: IconFrameMode;
   onSelect: (gameId: string) => void;
   onDoubleClick: (game: GameProject) => void;
 }
@@ -28,6 +31,7 @@ export const GameCard: React.FC<GameCardProps> = ({
   isSelected,
   variant = 'cards',
   showLabel = true,
+  iconFrameMode = 'ambient_poster',
   onSelect,
   onDoubleClick,
 }) => {
@@ -78,11 +82,28 @@ export const GameCard: React.FC<GameCardProps> = ({
       ? 'border-2 border-red-500 shadow-[0_0_22px_rgba(239,68,68,0.34)]'
       : 'border-2 border-red-500/80 shadow-[0_0_16px_rgba(239,68,68,0.22)] group-hover:-translate-y-0.5'
     : isSelected
-      ? 'border-2 border-[#E5A93C] shadow-[0_0_24px_rgba(229,169,60,0.22)]'
-      : 'border border-white/[0.08] group-hover:border-white/25 group-hover:-translate-y-0.5 group-focus-visible:border-[#E5A93C]/70';
+      ? 'border-2 border-[var(--siena-accent)] shadow-[0_0_24px_rgba(var(--siena-accent-rgb),0.22)]'
+      : 'border border-[var(--siena-border)] group-hover:border-[var(--siena-border-hover)] group-hover:-translate-y-0.5 group-focus-visible:border-[rgba(var(--siena-accent-rgb),0.7)]';
 
   if (variant === 'icons') {
     const FallbackIcon = isApp ? AppWindow : Gamepad2;
+    const iconFrame = getAppIconFramePresentation(
+      {
+        itemType: game.itemType,
+        coverDataUrl: hasCustomCover ? game.coverDataUrl : null,
+      },
+      iconFrameMode
+    );
+    const iconBoxBorderClass = iconFrame.isObsidianBadge
+      ? isMissing
+        ? isSelected
+          ? 'ring-2 ring-red-500 shadow-[0_0_22px_rgba(239,68,68,0.34)]'
+          : 'ring-2 ring-red-500/80 shadow-[0_0_16px_rgba(239,68,68,0.22)] group-hover:-translate-y-0.5'
+        : isSelected
+          ? 'ring-2 ring-[var(--siena-accent)] shadow-[0_0_24px_rgba(var(--siena-accent-rgb),0.22)]'
+          : 'ring-1 ring-[var(--siena-border-strong)] group-hover:ring-[rgba(var(--siena-accent-rgb),0.8)] group-hover:-translate-y-0.5 group-focus-visible:ring-2 group-focus-visible:ring-[var(--siena-accent)]'
+      : posterBorderClass;
+
     return (
       <button
         type="button"
@@ -97,7 +118,14 @@ export const GameCard: React.FC<GameCardProps> = ({
         className="group text-center flex flex-col items-center w-full focus-visible:outline-none"
       >
         <div
-          className={`relative w-full aspect-square rounded-2xl overflow-hidden bg-[#131720] transition-all duration-150 ${posterBorderClass}`}
+          data-icon-frame={
+            iconFrame.useZoomCrop ? 'obsidian_badge' : 'ambient_poster'
+          }
+          className={`relative w-full aspect-square ${
+            iconFrame.isObsidianBadge ? 'rounded-[21.5%]' : 'rounded-2xl'
+          } overflow-hidden transition-all duration-150 ${
+            iconFrame.isObsidianBadge ? 'bg-[#121723]' : 'bg-[var(--siena-surface)]'
+          } ${iconBoxBorderClass}`}
         >
           {hasCustomCover ? (
             <img
@@ -106,21 +134,31 @@ export const GameCard: React.FC<GameCardProps> = ({
               onError={() => setImgFailed(true)}
               draggable={false}
               className={`w-full h-full object-cover object-center transition-transform duration-200 ${
-                isMissing
-                  ? 'brightness-40 grayscale-[50%]'
-                  : 'group-hover:scale-[1.04]'
+                iconFrame.useZoomCrop
+                  ? isMissing
+                    ? 'scale-[1.84] origin-center brightness-40 grayscale-[50%]'
+                    : 'scale-[1.84] origin-center group-hover:scale-[1.91]'
+                  : isMissing
+                    ? 'brightness-40 grayscale-[50%]'
+                    : 'group-hover:scale-[1.04]'
               }`}
             />
           ) : (
             <div
-              className={`w-full h-full flex items-center justify-center bg-[radial-gradient(circle_at_50%_35%,rgba(229,169,60,0.14),rgba(19,23,32,0.96)_72%,#0B0D12_100%)] transition-transform duration-200 ${
+              className={`w-full h-full flex items-center justify-center transition-transform duration-200 ${
+                iconFrame.isObsidianBadge
+                  ? 'bg-[#121723]'
+                  : 'bg-[radial-gradient(circle_at_50%_35%,rgba(var(--siena-accent-rgb),0.14),rgba(19,23,32,0.96)_72%,#0B0D12_100%)] light:bg-[radial-gradient(circle_at_50%_35%,rgba(var(--siena-accent-rgb),0.16),rgba(234,238,245,0.98)_72%,#E2E8F0_100%)]'
+              } ${
                 isMissing
                   ? 'opacity-45 grayscale-[50%]'
                   : 'group-hover:scale-[1.04]'
               }`}
             >
               <FallbackIcon
-                className="w-9 h-9 text-[#E5A93C]/85"
+                className={`${
+                  iconFrame.isObsidianBadge ? 'w-[44%] h-[44%]' : 'w-[36%] h-[36%]'
+                } text-[rgba(var(--siena-accent-rgb),0.85)]`}
                 aria-hidden="true"
               />
             </div>
@@ -144,7 +182,7 @@ export const GameCard: React.FC<GameCardProps> = ({
         {showLabel && (
           <span
             data-testid={`game-icon-label-${game.id}`}
-            className="mt-2 px-0.5 text-[12.5px] font-medium leading-tight text-slate-200 group-hover:text-white truncate w-full block transition-colors"
+            className="mt-2 px-0.5 text-[12.5px] font-medium leading-tight text-[var(--siena-text-secondary)] group-hover:text-[var(--siena-text)] truncate w-full block transition-colors"
           >
             {game.name}
           </span>
@@ -168,7 +206,7 @@ export const GameCard: React.FC<GameCardProps> = ({
     >
       {/* 2:3 Poster Cover */}
       <div
-        className={`relative w-full aspect-[2/3] rounded-xl overflow-hidden bg-[#131720] transition-all duration-150 ${posterBorderClass}`}
+        className={`relative w-full aspect-[2/3] rounded-xl overflow-hidden bg-[var(--siena-surface)] transition-all duration-150 ${posterBorderClass}`}
       >
         <img
           src={coverSrc}
@@ -210,7 +248,7 @@ export const GameCard: React.FC<GameCardProps> = ({
         >
           <span
             data-testid={`game-card-label-${game.id}`}
-            className="text-[14px] font-semibold leading-snug text-slate-100 truncate block"
+            className="text-[14px] font-semibold leading-snug text-[var(--siena-text)] truncate block"
           >
             {game.name}
           </span>
@@ -218,8 +256,8 @@ export const GameCard: React.FC<GameCardProps> = ({
           <span
             className={`inline-flex items-center gap-1.5 self-start max-w-full px-2.5 py-0.5 rounded-full border text-[11.5px] font-medium ${
               isMissing
-                ? 'bg-red-500/[0.12] border-red-500/35 text-red-200'
-                : 'bg-[#181D27] border-white/[0.07] text-[#C5CCD9]'
+                ? 'bg-red-500/[0.12] border-red-500/35 text-red-200 light:text-red-800'
+                : 'bg-[var(--siena-surface-2)] border-[var(--siena-border-subtle)] text-[var(--siena-text-secondary)]'
             }`}
           >
             <span

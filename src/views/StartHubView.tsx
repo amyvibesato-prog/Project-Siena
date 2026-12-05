@@ -66,7 +66,7 @@ const HubPortalCard: React.FC<HubPortalCardProps> = ({
       data-testid={testId}
       onClick={onClick}
       aria-label={`${title} — ${countLabel}. ${captionLabel}`}
-      className="group relative w-full min-h-[380px] sm:min-h-[430px] rounded-2xl overflow-hidden text-left bg-[#131720] border border-white/[0.09] hover:border-[#E5A93C]/75 hover:shadow-[0_24px_64px_rgba(0,0,0,0.68),0_0_32px_rgba(229,169,60,0.18)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] flex flex-col justify-between p-7 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5A93C]"
+      className="group relative w-full min-h-[380px] sm:min-h-[430px] rounded-2xl overflow-hidden text-left bg-[#131720] border border-[var(--siena-border-strong)] hover:border-[rgba(var(--siena-accent-rgb),0.75)] hover:shadow-[var(--siena-shadow-card),0_0_32px_rgba(var(--siena-accent-rgb),0.18)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] flex flex-col justify-between p-7 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--siena-accent)]"
     >
       {/* Background Cover or Atmospheric Fallback Gradient */}
       {coverSrc ? (
@@ -83,7 +83,7 @@ const HubPortalCard: React.FC<HubPortalCardProps> = ({
           aria-hidden="true"
           className={`absolute inset-0 transition-transform duration-500 ease-out group-hover:scale-105 ${
             isGame
-              ? 'bg-[radial-gradient(ellipse_at_50%_22%,rgba(229,169,60,0.22),rgba(19,23,32,0.92)_62%,#0B0D12_100%)]'
+              ? 'bg-[radial-gradient(ellipse_at_50%_22%,rgba(var(--siena-accent-rgb),0.22),rgba(19,23,32,0.92)_62%,#0B0D12_100%)]'
               : 'bg-[radial-gradient(ellipse_at_50%_22%,rgba(100,116,139,0.24),rgba(19,23,32,0.94)_62%,#0B0D12_100%)]'
           }`}
         />
@@ -102,14 +102,14 @@ const HubPortalCard: React.FC<HubPortalCardProps> = ({
       {/* Subtle Warm Top Rim Highlight on Hover */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#E5A93C]/0 to-transparent group-hover:via-[#E5A93C]/70 transition-all duration-300"
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[rgba(var(--siena-accent-rgb),0)] to-transparent group-hover:via-[rgba(var(--siena-accent-rgb),0.7)] transition-all duration-300"
       />
 
       {/* Top Row: Category Emblem + Count Pill */}
       <div className="relative z-10 flex items-center justify-between gap-3">
-        <div className="w-11 h-11 rounded-xl bg-[#0B0D12]/75 backdrop-blur-md border border-white/[0.1] group-hover:border-[#E5A93C]/50 flex items-center justify-center transition-colors">
+        <div className="w-11 h-11 rounded-xl bg-[#0B0D12]/75 backdrop-blur-md border border-white/[0.1] group-hover:border-[rgba(var(--siena-accent-rgb),0.5)] flex items-center justify-center transition-colors">
           <Icon
-            className="w-5 h-5 text-[#E5A93C] transition-transform duration-300 group-hover:scale-110"
+            className="w-5 h-5 text-[var(--siena-accent)] transition-transform duration-300 group-hover:scale-110"
             aria-hidden="true"
           />
         </div>
@@ -155,7 +155,7 @@ export const StartHubView: React.FC<StartHubViewProps> = ({
     <section
       aria-label="Головна — вибір розділу"
       data-testid="start-hub-view"
-      className="relative flex-1 min-h-0 overflow-y-auto bg-[#0B0D12] px-6 sm:px-10 py-8 flex flex-col items-center justify-center"
+      className="relative flex-1 min-h-0 overflow-y-auto bg-[var(--siena-bg)] px-6 sm:px-10 py-8 flex flex-col items-center justify-center"
     >
       {onOpenSettings && (
         <button
@@ -164,7 +164,7 @@ export const StartHubView: React.FC<StartHubViewProps> = ({
           onClick={onOpenSettings}
           aria-label="Налаштування"
           title="Налаштування"
-          className="absolute top-5 right-6 z-20 w-9 h-9 rounded-xl bg-[#131720]/90 hover:bg-[#1B2230] border border-white/[0.1] hover:border-[#E5A93C]/65 text-[#9AA3B5] hover:text-[#F3C264] shadow-[0_10px_24px_rgba(0,0,0,0.45)] flex items-center justify-center transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5A93C]"
+          className="absolute top-5 right-6 z-20 w-9 h-9 rounded-xl bg-[var(--siena-surface-glass)] hover:bg-[var(--siena-surface-2)] backdrop-blur-md border border-[var(--siena-border-strong)] hover:border-[rgba(var(--siena-accent-rgb),0.65)] text-[var(--siena-text-muted)] hover:text-[var(--siena-accent-text)] shadow-[var(--siena-shadow-sm)] flex items-center justify-center transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--siena-accent)]"
         >
           <Settings className="w-4 h-4" aria-hidden="true" />
         </button>
@@ -172,14 +172,14 @@ export const StartHubView: React.FC<StartHubViewProps> = ({
       <div className="w-full max-w-[960px] flex flex-col gap-7">
         {/* Subtle Portal Header */}
         <header className="flex flex-col items-center text-center">
-          <div className="inline-flex items-center gap-2 text-[12px] font-medium tracking-[0.14em] uppercase text-[#E5A93C]/90">
+          <div className="inline-flex items-center gap-2 text-[12px] font-medium tracking-[0.14em] uppercase text-[var(--siena-accent-text)]">
             <span
-              className="w-1.5 h-1.5 rounded-full bg-[#E5A93C] shadow-[0_0_8px_rgba(229,169,60,0.9)]"
+              className="w-1.5 h-1.5 rounded-full bg-[var(--siena-accent)] shadow-[0_0_8px_rgba(var(--siena-accent-rgb),0.9)]"
               aria-hidden="true"
             />
             <span>Project Siena</span>
           </div>
-          <h1 className="mt-2 text-[24px] sm:text-[26px] font-bold tracking-tight text-slate-100">
+          <h1 className="mt-2 text-[24px] sm:text-[26px] font-bold tracking-tight text-[var(--siena-text)]">
             Оберіть розділ
           </h1>
         </header>
@@ -187,8 +187,8 @@ export const StartHubView: React.FC<StartHubViewProps> = ({
         {/* Two Large Symmetrical Cinematic Cards */}
         {isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="min-h-[380px] sm:min-h-[430px] rounded-2xl bg-[#131720] border border-white/[0.06] animate-pulse" />
-            <div className="min-h-[380px] sm:min-h-[430px] rounded-2xl bg-[#131720] border border-white/[0.06] animate-pulse" />
+            <div className="min-h-[380px] sm:min-h-[430px] rounded-2xl bg-[var(--siena-surface)] border border-[var(--siena-border-subtle)] animate-pulse" />
+            <div className="min-h-[380px] sm:min-h-[430px] rounded-2xl bg-[var(--siena-surface)] border border-[var(--siena-border-subtle)] animate-pulse" />
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

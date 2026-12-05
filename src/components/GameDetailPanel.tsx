@@ -106,15 +106,15 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
     return (
       <aside
         aria-label={emptyIsApp ? 'Деталі програми' : 'Деталі гри'}
-        className="w-[340px] xl:w-[372px] shrink-0 border-l border-white/[0.08] bg-[#131720] flex flex-col items-center justify-center p-6 text-center"
+        className="w-[340px] xl:w-[372px] shrink-0 border-l border-[var(--siena-border)] bg-[var(--siena-surface)] flex flex-col items-center justify-center p-6 text-center transition-colors duration-200"
       >
-        <div className="w-12 h-12 rounded-2xl bg-[#181D27] border border-white/[0.08] flex items-center justify-center mb-3">
-          <FolderOpen className="w-5 h-5 text-[#8B94A6]" aria-hidden="true" />
+        <div className="w-12 h-12 rounded-2xl bg-[var(--siena-surface-2)] border border-[var(--siena-border)] flex items-center justify-center mb-3">
+          <FolderOpen className="w-5 h-5 text-[var(--siena-text-muted)]" aria-hidden="true" />
         </div>
-        <p className="text-[14px] font-medium text-slate-200">
+        <p className="text-[14px] font-medium text-[var(--siena-text-secondary)]">
           {emptyIsApp ? 'Програму не вибрано' : 'Гру не вибрано'}
         </p>
-        <p className="mt-1 text-[12.5px] text-[#8B94A6] max-w-[240px]">
+        <p className="mt-1 text-[12.5px] text-[var(--siena-text-muted)] max-w-[240px]">
           {emptyIsApp
             ? 'Оберіть програму у бібліотеці або додайте нову для швидкого запуску.'
             : 'Оберіть гру у бібліотеці або додайте нову, щоб керувати профілями збережень.'}
@@ -166,7 +166,7 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
       aria-label={
         isApp ? `Деталі програми ${game.name}` : `Деталі гри ${game.name}`
       }
-      className="w-[340px] xl:w-[372px] shrink-0 border-l border-white/[0.08] bg-[#131720] flex flex-col overflow-hidden"
+      className="w-[340px] xl:w-[372px] shrink-0 border-l border-[var(--siena-border)] bg-[var(--siena-surface)] flex flex-col overflow-hidden transition-colors duration-200"
     >
       {/* Atmospheric Cover Header */}
       <div className="relative h-[156px] shrink-0 overflow-hidden flex flex-col justify-end px-5 pb-4">
@@ -176,18 +176,18 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
           aria-hidden="true"
           onError={() => setCoverErrorGameId(game.id)}
           className={`absolute inset-0 w-full h-full object-cover blur-md scale-110 ${
-            isMissing ? 'opacity-30 grayscale' : 'opacity-55'
+            isMissing ? 'opacity-30 grayscale' : 'opacity-55 light:opacity-35'
           }`}
         />
         <div
-          className="absolute inset-0 bg-gradient-to-b from-[#131720]/30 via-[#131720]/70 to-[#131720]"
+          className="absolute inset-0 bg-gradient-to-b from-[var(--siena-surface)]/30 via-[var(--siena-surface)]/75 to-[var(--siena-surface)]"
           aria-hidden="true"
         />
 
         <div className="relative z-10 min-w-0">
           <h1
             title={game.name}
-            className="text-[22px] font-bold tracking-tight text-white leading-tight truncate"
+            className="text-[22px] font-bold tracking-tight text-[var(--siena-text)] leading-tight truncate"
           >
             {game.name}
           </h1>
@@ -196,7 +196,7 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
             <div className="mt-2">
               <div
                 data-testid="detail-missing-badge"
-                className="inline-flex items-center gap-2 max-w-full px-2.5 py-1 rounded-full bg-red-500/[0.14] border border-red-500/40 text-[12px] font-medium text-red-200 backdrop-blur-sm"
+                className="inline-flex items-center gap-2 max-w-full px-2.5 py-1 rounded-full bg-red-500/[0.14] border border-red-500/40 text-[12px] font-medium text-red-200 light:text-red-800 backdrop-blur-sm"
               >
                 <span
                   className="w-2 h-2 rounded-full bg-red-500 shrink-0"
@@ -212,7 +212,7 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <div
                   data-testid="detail-sync-badge"
-                  className="inline-flex items-center gap-2 max-w-full px-2.5 py-1 rounded-full bg-[#0B0D12]/75 border border-white/[0.08] text-[12px] text-[#CBD5E1] backdrop-blur-sm"
+                  className="inline-flex items-center gap-2 max-w-full px-2.5 py-1 rounded-full bg-[var(--siena-surface-inset-soft)] border border-[var(--siena-border)] text-[12px] text-[var(--siena-text-secondary)] backdrop-blur-sm"
                 >
                   <span
                     className={`w-2 h-2 rounded-full shrink-0 ${statusDotClass}`}
@@ -224,7 +224,7 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
                 {isFolderMode && (
                   <div
                     data-testid="detail-folder-mode-badge"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#E5A93C]/[0.12] border border-[#E5A93C]/30 text-[11.5px] font-medium text-[#F3C264] backdrop-blur-sm whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[rgba(var(--siena-accent-rgb),0.12)] border border-[rgba(var(--siena-accent-rgb),0.3)] text-[11.5px] font-medium text-[var(--siena-accent-text)] backdrop-blur-sm whitespace-nowrap"
                   >
                     <FolderOpen
                       className="w-3 h-3 shrink-0"
@@ -239,7 +239,7 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
                     type="button"
                     disabled={isSyncing}
                     onClick={onSyncNow}
-                    className="px-2.5 py-1 rounded-full bg-[#E5A93C]/[0.18] hover:bg-[#E5A93C]/[0.28] border border-[#E5A93C]/45 text-[11.5px] font-medium text-[#F3C264] inline-flex items-center gap-1.5 transition-colors disabled:opacity-60 whitespace-nowrap"
+                    className="px-2.5 py-1 rounded-full bg-[rgba(var(--siena-accent-rgb),0.18)] hover:bg-[rgba(var(--siena-accent-rgb),0.28)] border border-[rgba(var(--siena-accent-rgb),0.45)] text-[11.5px] font-medium text-[var(--siena-accent-text)] inline-flex items-center gap-1.5 transition-colors disabled:opacity-60 whitespace-nowrap"
                   >
                     <RefreshCw
                       className={`w-3 h-3 ${isSyncing ? 'animate-spin' : ''}`}
@@ -261,26 +261,26 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
             data-testid="launcher-only-panel"
             className="flex flex-col gap-3.5"
           >
-            <div className="rounded-xl bg-[#181D27] border border-white/[0.07] p-4 flex flex-col gap-3">
+            <div className="rounded-xl bg-[var(--siena-surface-2)] border border-[var(--siena-border-subtle)] p-4 flex flex-col gap-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-[#0B0D12] border border-white/[0.08] flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-[var(--siena-surface-inset)] border border-[var(--siena-border)] flex items-center justify-center shrink-0">
                   {isApp ? (
                     <AppWindow
-                      className="w-4 h-4 text-[#E5A93C]"
+                      className="w-4 h-4 text-[var(--siena-accent)]"
                       aria-hidden="true"
                     />
                   ) : (
                     <Rocket
-                      className="w-4 h-4 text-[#E5A93C]"
+                      className="w-4 h-4 text-[var(--siena-accent)]"
                       aria-hidden="true"
                     />
                   )}
                 </div>
                 <div className="min-w-0">
-                  <h2 className="text-[13.5px] font-semibold text-slate-100 leading-tight">
+                  <h2 className="text-[13.5px] font-semibold text-[var(--siena-text)] leading-tight">
                     {isApp ? 'Десктопна програма' : 'Режим лаунчера'}
                   </h2>
-                  <p className="text-[11.5px] text-[#8B94A6]">
+                  <p className="text-[11.5px] text-[var(--siena-text-muted)]">
                     {isApp
                       ? 'Швидкий запуск програми без підміни сейвів'
                       : 'Прямий запуск без підміни сейвів та бекапів'}
@@ -288,17 +288,17 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-lg bg-[#0B0D12]/85 border border-white/[0.06] px-3 py-2.5 flex flex-col gap-1">
-                <span className="text-[11px] uppercase tracking-[0.06em] font-semibold text-[#8B94A6]">
+              <div className="rounded-lg bg-[var(--siena-surface-inset-soft)] border border-[var(--siena-border-subtle)] px-3 py-2.5 flex flex-col gap-1">
+                <span className="text-[11px] uppercase tracking-[0.06em] font-semibold text-[var(--siena-text-muted)]">
                   Ціль запуску
                 </span>
-                <code className="text-[12px] font-mono text-slate-200 break-all leading-relaxed">
+                <code className="text-[12px] font-mono text-[var(--siena-text-secondary)] break-all leading-relaxed">
                   {game.launchTarget}
                 </code>
               </div>
 
               {game.lastLaunchAt && (
-                <div className="text-[12px] text-[#8B94A6] tabular-nums">
+                <div className="text-[12px] text-[var(--siena-text-muted)] tabular-nums">
                   Останній запуск: {formatRelativeTimestamp(game.lastLaunchAt)}
                 </div>
               )}
@@ -307,9 +307,9 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
             <button
               type="button"
               onClick={onOpenSettings}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#181D27] hover:bg-[#1F2633] border border-white/[0.08] text-[13px] font-medium text-slate-200 inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C]"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--siena-surface-2)] hover:bg-[var(--siena-surface-2-hover)] border border-[var(--siena-border)] text-[13px] font-medium text-[var(--siena-text-secondary)] inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)]"
             >
-              <Settings className="w-4 h-4 text-[#8B94A6]" aria-hidden="true" />
+              <Settings className="w-4 h-4 text-[var(--siena-text-muted)]" aria-hidden="true" />
               <span>
                 {isApp ? 'Налаштування програми' : 'Налаштування гри'}
               </span>
@@ -317,12 +317,12 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
           </div>
         ) : (
           <>
-            <h2 className="text-[11px] font-semibold tracking-[0.08em] uppercase text-[#8B94A6] mb-3">
+            <h2 className="text-[11px] font-semibold tracking-[0.08em] uppercase text-[var(--siena-text-muted)] mb-3">
               ПРОФІЛІ ЗБЕРЕЖЕНЬ
             </h2>
 
             {profiles.length === 0 ? (
-              <div className="rounded-xl bg-[#181D27] border border-white/[0.06] p-4 text-[13px] text-[#8B94A6] leading-relaxed">
+              <div className="rounded-xl bg-[var(--siena-surface-2)] border border-[var(--siena-border-subtle)] p-4 text-[13px] text-[var(--siena-text-muted)] leading-relaxed">
                 Профілів збережень ще немає. Натисніть «+ Новий сейв», щоб створити перший профіль.
               </div>
             ) : (
@@ -348,47 +348,47 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
                       aria-selected={isSelected}
                       className={`group relative rounded-xl border transition-all duration-150 flex flex-col ${
                         isSelected
-                          ? 'bg-[#E5A93C]/[0.09] border-[#E5A93C] shadow-[0_0_16px_rgba(229,169,60,0.12)]'
-                          : 'bg-[#181D27] border-white/[0.06] hover:border-white/[0.16] hover:bg-[#1C222E]'
+                          ? 'bg-[rgba(var(--siena-accent-rgb),0.09)] border-[var(--siena-accent)] shadow-[0_0_16px_rgba(var(--siena-accent-rgb),0.12)]'
+                          : 'bg-[var(--siena-surface-2)] border-[var(--siena-border-subtle)] hover:border-[var(--siena-border-hover)] hover:bg-[var(--siena-surface-2-hover)]'
                       }`}
                     >
                       <div className="flex items-center">
                         <button
                           type="button"
                           onClick={() => onSelectProfile(profile.id)}
-                          className="flex-1 min-w-0 text-left px-4 py-3 flex items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C]"
+                          className="flex-1 min-w-0 text-left px-4 py-3 flex items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)]"
                         >
                           {isActive ? (
                             <span
-                              className="w-2.5 h-2.5 rounded-full bg-[#E5A93C] shadow-[0_0_8px_rgba(229,169,60,0.85)] shrink-0"
+                              className="w-2.5 h-2.5 rounded-full bg-[var(--siena-accent)] shadow-[0_0_8px_rgba(var(--siena-accent-rgb),0.85)] shrink-0"
                               title="Активний профіль у папці гри"
                               aria-hidden="true"
                             />
                           ) : isSelected ? (
                             <span
-                              className="w-2.5 h-2.5 rounded-full border-2 border-[#E5A93C] shrink-0"
+                              className="w-2.5 h-2.5 rounded-full border-2 border-[var(--siena-accent)] shrink-0"
                               aria-hidden="true"
                             />
                           ) : null}
 
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-[14px] font-semibold text-slate-100 truncate">
+                              <span className="text-[14px] font-semibold text-[var(--siena-text)] truncate">
                                 {profile.name}
                               </span>
                               {isActive && !isSelected && (
-                                <span className="text-[10.5px] font-medium text-[#E5A93C] shrink-0">
+                                <span className="text-[10.5px] font-medium text-[var(--siena-accent-text)] shrink-0">
                                   Активний
                                 </span>
                               )}
                             </div>
-                            <span className="mt-0.5 block text-[12px] text-[#8B94A6] tabular-nums truncate">
+                            <span className="mt-0.5 block text-[12px] text-[var(--siena-text-muted)] tabular-nums truncate">
                               {subtitle}
                             </span>
                             {isFolderMode && (
                               <span
                                 data-testid={`profile-folder-meta-${profile.id}`}
-                                className="mt-1 block text-[11px] font-mono text-[#7C869A] tabular-nums truncate"
+                                className="mt-1 block text-[11px] font-mono text-[var(--siena-text-muted)] tabular-nums truncate"
                               >
                                 {formatFileCount(
                                   profile.fileCount ?? (profile.fileHash ? 1 : 0)
@@ -420,10 +420,10 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
                                 e.stopPropagation();
                                 toggleProfileNote(profile.id);
                               }}
-                              className={`h-7 px-1.5 rounded-lg inline-flex items-center gap-0.5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                              className={`h-7 px-1.5 rounded-lg inline-flex items-center gap-0.5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)] ${
                                 isNoteExpanded
-                                  ? 'bg-[#E5A93C]/[0.18] text-[#F3C264]'
-                                  : 'text-[#8B94A6] hover:text-slate-100 hover:bg-white/[0.08]'
+                                  ? 'bg-[rgba(var(--siena-accent-rgb),0.18)] text-[var(--siena-accent-text)]'
+                                  : 'text-[var(--siena-text-muted)] hover:text-[var(--siena-text)] hover:bg-[var(--siena-hover-overlay-2)]'
                               }`}
                             >
                               <StickyNote
@@ -453,7 +453,7 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
                               }}
                               aria-label={`Редагувати профіль ${profile.name}`}
                               title="Редагувати"
-                              className="w-7 h-7 rounded-lg flex items-center justify-center text-[#8B94A6] hover:text-slate-100 hover:bg-white/[0.08] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C]"
+                              className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--siena-text-muted)] hover:text-[var(--siena-text)] hover:bg-[var(--siena-hover-overlay-2)] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)]"
                             >
                               <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
@@ -465,7 +465,7 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
                               }}
                               aria-label={`Видалити профіль ${profile.name}`}
                               title="Видалити"
-                              className="w-7 h-7 rounded-lg flex items-center justify-center text-[#8B94A6] hover:text-rose-300 hover:bg-rose-500/15 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-rose-400"
+                              className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--siena-text-muted)] hover:text-rose-300 light:hover:text-rose-700 hover:bg-rose-500/15 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-rose-400"
                             >
                               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
@@ -477,7 +477,7 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
                       {hasNote && isNoteExpanded && (
                         <div
                           data-testid={`profile-note-content-${profile.id}`}
-                          className="mx-3.5 mb-2.5 pt-2 border-t border-white/[0.07] text-[12px] text-[#9BA3B4] leading-snug line-clamp-2 break-words"
+                          className="mx-3.5 mb-2.5 pt-2 border-t border-[var(--siena-border-subtle)] text-[12px] text-[var(--siena-text-subtle)] leading-snug line-clamp-2 break-words"
                         >
                           {trimmedNote}
                         </div>
@@ -493,9 +493,9 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
               <button
                 type="button"
                 onClick={onNewSaveClick}
-                className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#181D27] hover:bg-[#1F2633] border border-white/[0.08] text-[13px] font-medium text-slate-200 inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C]"
+                className="flex-1 px-3.5 py-2.5 rounded-xl bg-[var(--siena-surface-2)] hover:bg-[var(--siena-surface-2-hover)] border border-[var(--siena-border)] text-[13px] font-medium text-[var(--siena-text-secondary)] inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)]"
               >
-                <Plus className="w-4 h-4 text-[#8B94A6]" aria-hidden="true" />
+                <Plus className="w-4 h-4 text-[var(--siena-text-muted)]" aria-hidden="true" />
                 <span>Новий сейв</span>
               </button>
 
@@ -505,7 +505,7 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
                 aria-label="Відкрити папку сейвів"
                 title="Відкрити папку сейвів"
                 data-testid="open-save-folder-btn"
-                className="w-10 h-10 rounded-xl bg-[#181D27] hover:bg-[#1F2633] border border-white/[0.08] text-[#8B94A6] hover:text-[#E5A93C] flex items-center justify-center shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C]"
+                className="w-10 h-10 rounded-xl bg-[var(--siena-surface-2)] hover:bg-[var(--siena-surface-2-hover)] border border-[var(--siena-border)] text-[var(--siena-text-muted)] hover:text-[var(--siena-accent-text)] flex items-center justify-center shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)]"
               >
                 <FolderOpen className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -515,7 +515,7 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
                 onClick={onOpenSettings}
                 aria-label="Налаштування гри"
                 title="Налаштування гри"
-                className="w-10 h-10 rounded-xl bg-[#181D27] hover:bg-[#1F2633] border border-white/[0.08] text-[#8B94A6] hover:text-slate-100 flex items-center justify-center shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C]"
+                className="w-10 h-10 rounded-xl bg-[var(--siena-surface-2)] hover:bg-[var(--siena-surface-2-hover)] border border-[var(--siena-border)] text-[var(--siena-text-muted)] hover:text-[var(--siena-text)] flex items-center justify-center shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)]"
               >
                 <Settings className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -528,17 +528,17 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
       {!isNative && devModeEnabled && (
         <div
           data-testid="web-simulator-section"
-          className="px-5 pt-2.5 pb-1 border-t border-white/[0.06] bg-[#11151E] shrink-0"
+          className="px-5 pt-2.5 pb-1 border-t border-[var(--siena-border-subtle)] bg-[var(--siena-surface-footer)] shrink-0"
         >
           <button
             type="button"
             aria-expanded={simulatorOpen}
             onClick={() => setSimulatorOpen((prev) => !prev)}
-            className="w-full py-1.5 flex items-center justify-between text-[11.5px] font-medium text-[#8B94A6] hover:text-slate-200 transition-colors"
+            className="w-full py-1.5 flex items-center justify-between text-[11.5px] font-medium text-[var(--siena-text-muted)] hover:text-[var(--siena-text-secondary)] transition-colors"
           >
             <span className="inline-flex items-center gap-1.5">
               <FlaskConical
-                className="w-3.5 h-3.5 text-[#E5A93C]/80"
+                className="w-3.5 h-3.5 text-[var(--siena-accent-text)]"
                 aria-hidden="true"
               />
               <span>
@@ -557,22 +557,22 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
           </button>
 
           {simulatorOpen && (
-            <div className="mt-2 mb-2.5 p-3 rounded-xl bg-[#0B0D12] border border-white/[0.07] flex flex-col gap-2.5">
+            <div className="mt-2 mb-2.5 p-3 rounded-xl bg-[var(--siena-surface-inset)] border border-[var(--siena-border-subtle)] flex flex-col gap-2.5">
               {!isLauncherOnly && (
-                <div className="text-[11px] font-mono text-[#8B94A6] flex items-center justify-between gap-2">
+                <div className="text-[11px] font-mono text-[var(--siena-text-muted)] flex items-center justify-between gap-2">
                   {gameFolderFile ? (
                     <>
                       <span className="truncate">
                         {isFolderMode && (
                           <>
-                            <span className="text-slate-200">
+                            <span className="text-[var(--siena-text-secondary)]">
                               {formatFileCount(gameFolderFile.fileCount ?? 1)}
                             </span>
                             {' • '}
                           </>
                         )}
                         SHA:{' '}
-                        <span className="text-[#E5A93C]">
+                        <span className="text-[var(--siena-accent-text)]">
                           {shortHash(gameFolderFile.fileHash)}
                         </span>{' '}
                         • {formatBytes(gameFolderFile.fileSizeBytes)}
@@ -597,10 +597,10 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
                     <button
                       type="button"
                       onClick={onSimulateGameSave}
-                      className="w-full px-3 py-1.5 rounded-lg bg-[#181D27] hover:bg-[#1F2633] border border-white/[0.08] text-[12px] font-medium text-slate-200 inline-flex items-center justify-center gap-1.5 transition-colors"
+                      className="w-full px-3 py-1.5 rounded-lg bg-[var(--siena-surface-2)] hover:bg-[var(--siena-surface-2-hover)] border border-[var(--siena-border)] text-[12px] font-medium text-[var(--siena-text-secondary)] inline-flex items-center justify-center gap-1.5 transition-colors"
                     >
                       <RefreshCw
-                        className="w-3.5 h-3.5 text-[#34D399]"
+                        className="w-3.5 h-3.5 text-[#34D399] light:text-emerald-600"
                         aria-hidden="true"
                       />
                       <span>Зімітувати гру (оновити сейв)</span>
@@ -608,10 +608,10 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
                     <button
                       type="button"
                       onClick={onSimulateExternalUnknown}
-                      className="w-full px-3 py-1.5 rounded-lg bg-amber-500/[0.09] hover:bg-amber-500/[0.16] border border-amber-500/25 text-[12px] font-medium text-amber-200 inline-flex items-center justify-center gap-1.5 transition-colors"
+                      className="w-full px-3 py-1.5 rounded-lg bg-amber-500/[0.09] hover:bg-amber-500/[0.16] border border-amber-500/25 text-[12px] font-medium text-amber-200 light:text-amber-800 inline-flex items-center justify-center gap-1.5 transition-colors"
                     >
                       <AlertTriangle
-                        className="w-3.5 h-3.5 text-[#E5A93C]"
+                        className="w-3.5 h-3.5 text-amber-400 light:text-amber-600"
                         aria-hidden="true"
                       />
                       <span>
@@ -629,13 +629,15 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
                   onClick={() => onToggleSimulatedMissing(game)}
                   className={`w-full px-3 py-1.5 rounded-lg border text-[12px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${
                     isMissing
-                      ? 'bg-emerald-500/[0.1] hover:bg-emerald-500/[0.18] border-emerald-500/30 text-emerald-200'
-                      : 'bg-red-500/[0.09] hover:bg-red-500/[0.16] border-red-500/25 text-red-200'
+                      ? 'bg-emerald-500/[0.1] hover:bg-emerald-500/[0.18] border-emerald-500/30 text-emerald-200 light:text-emerald-800'
+                      : 'bg-red-500/[0.09] hover:bg-red-500/[0.16] border-red-500/25 text-red-200 light:text-red-800'
                   }`}
                 >
                   <HardDriveDownload
                     className={`w-3.5 h-3.5 ${
-                      isMissing ? 'text-emerald-400' : 'text-red-400'
+                      isMissing
+                        ? 'text-emerald-400 light:text-emerald-600'
+                        : 'text-red-400 light:text-red-600'
                     }`}
                     aria-hidden="true"
                   />
@@ -656,7 +658,7 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
       )}
 
       {/* Pinned Bottom Area: Missing Item Recovery Block OR Launch CTA */}
-      <div className="px-5 py-4 border-t border-white/[0.06] bg-[#131720] shrink-0">
+      <div className="px-5 py-4 border-t border-[var(--siena-border-subtle)] bg-[var(--siena-surface)] shrink-0">
         {isMissing ? (
           <div
             data-testid="missing-game-recovery"
@@ -664,10 +666,10 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
           >
             <div className="flex items-start gap-2">
               <AlertTriangle
-                className="w-4 h-4 text-red-400 shrink-0 mt-0.5"
+                className="w-4 h-4 text-red-400 light:text-red-600 shrink-0 mt-0.5"
                 aria-hidden="true"
               />
-              <p className="text-[12.5px] text-red-100 leading-snug">
+              <p className="text-[12.5px] text-red-100 light:text-red-900 leading-snug">
                 {isApp
                   ? 'Файл або ярлик програми не знайдено за вказаним шляхом'
                   : 'Файл або ярлик гри не знайдено за вказаним шляхом'}
@@ -677,7 +679,7 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
             <button
               type="button"
               onClick={onOpenSettings}
-              className="w-full py-2 px-3 rounded-lg bg-gradient-to-b from-[#EAB34B] to-[#D4932A] hover:from-[#F0BC58] hover:to-[#DC9B32] text-[#141008] text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all"
+              className="w-full py-2 px-3 rounded-lg bg-gradient-to-b from-[var(--siena-accent)] to-[var(--siena-accent-dark)] hover:from-[var(--siena-accent-light)] hover:to-[var(--siena-accent)] text-[var(--siena-accent-contrast)] text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all"
             >
               <FolderSearch className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Вказати новий шлях</span>
@@ -688,10 +690,10 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
                 type="button"
                 disabled={isCheckingAvailability}
                 onClick={() => onRecheckAvailability(game)}
-                className="py-2 px-2 rounded-lg bg-[#181D27] hover:bg-[#1F2633] border border-white/[0.08] text-[11.5px] font-medium text-slate-200 inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors disabled:opacity-60"
+                className="py-2 px-2 rounded-lg bg-[var(--siena-surface-2)] hover:bg-[var(--siena-surface-2-hover)] border border-[var(--siena-border)] text-[11.5px] font-medium text-[var(--siena-text-secondary)] inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors disabled:opacity-60"
               >
                 <RefreshCw
-                  className={`w-3.5 h-3.5 text-[#8B94A6] shrink-0 ${
+                  className={`w-3.5 h-3.5 text-[var(--siena-text-muted)] shrink-0 ${
                     isCheckingAvailability ? 'animate-spin' : ''
                   }`}
                   aria-hidden="true"
@@ -702,7 +704,7 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
               <button
                 type="button"
                 onClick={() => onRequestDeleteGame(game)}
-                className="py-2 px-2 rounded-lg bg-rose-500/[0.12] hover:bg-rose-500/[0.2] border border-rose-500/30 text-[11.5px] font-medium text-rose-200 inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+                className="py-2 px-2 rounded-lg bg-rose-500/[0.12] hover:bg-rose-500/[0.2] border border-rose-500/30 text-[11.5px] font-medium text-rose-200 light:text-rose-700 inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
               >
                 <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{isApp ? 'Видалити програму' : 'Видалити проєкт'}</span>
@@ -714,7 +716,7 @@ export const GameDetailPanel: React.FC<GameDetailPanelProps> = ({
             type="button"
             disabled={isLaunching}
             onClick={() => onLaunchClick(willSwap, targetProfile)}
-            className="w-full py-3 px-4 rounded-xl bg-gradient-to-b from-[#EAB34B] to-[#D4932A] hover:from-[#F0BC58] hover:to-[#DC9B32] active:scale-[0.99] disabled:opacity-60 text-[#141008] font-semibold text-[14px] flex items-center justify-center gap-2.5 shadow-[0_6px_20px_rgba(229,169,60,0.22)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F3C264]"
+            className="w-full py-3 px-4 rounded-xl bg-gradient-to-b from-[var(--siena-accent)] to-[var(--siena-accent-dark)] hover:from-[var(--siena-accent-light)] hover:to-[var(--siena-accent)] active:scale-[0.99] disabled:opacity-60 text-[var(--siena-accent-contrast)] font-semibold text-[14px] flex items-center justify-center gap-2.5 shadow-[0_6px_20px_rgba(var(--siena-accent-rgb),0.22)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--siena-accent-light)]"
           >
             <Play className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />
             <span>

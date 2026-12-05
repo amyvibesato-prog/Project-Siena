@@ -96,7 +96,7 @@ export const ConflictResolutionModal: React.FC<
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--siena-backdrop)] backdrop-blur-sm p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !isBusy) {
           onCancel();
@@ -107,27 +107,27 @@ export const ConflictResolutionModal: React.FC<
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="w-full max-w-[540px] max-h-[90vh] flex flex-col rounded-2xl bg-[#131720] border border-[#E5A93C]/35 shadow-[0_24px_64px_rgba(0,0,0,0.75)] overflow-hidden"
+        className="w-full max-w-[540px] max-h-[90vh] flex flex-col rounded-2xl bg-[var(--siena-surface)] border border-[rgba(var(--siena-accent-rgb),0.35)] shadow-[var(--siena-shadow-modal)] overflow-hidden"
       >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 border-b border-[var(--siena-border)] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#E5A93C]/15 border border-[#E5A93C]/30 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[rgba(var(--siena-accent-rgb),0.15)] border border-[rgba(var(--siena-accent-rgb),0.3)] flex items-center justify-center shrink-0">
               <AlertTriangle
-                className="w-4.5 h-4.5 text-[#E5A93C]"
+                className="w-4.5 h-4.5 text-[var(--siena-accent)]"
                 aria-hidden="true"
               />
             </div>
             <div className="min-w-0">
               <h2
                 id={titleId}
-                className="text-[16px] font-semibold text-slate-100 leading-tight"
+                className="text-[16px] font-semibold text-[var(--siena-text)] leading-tight"
               >
                 {isFolderMode
                   ? 'Виявлено невідомий вміст папки збережень'
                   : 'Виявлено невідомий файл збереження'}
               </h2>
-              <p className="text-[12px] text-[#8B94A6] truncate">
+              <p className="text-[12px] text-[var(--siena-text-muted)] truncate">
                 {game.name} • Перед запуском «{targetProfile.name}»
               </p>
             </div>
@@ -138,7 +138,7 @@ export const ConflictResolutionModal: React.FC<
             disabled={isBusy}
             onClick={onCancel}
             aria-label="Закрити вікно конфлікту"
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[#8B94A6] hover:text-slate-100 hover:bg-white/[0.07] transition-colors shrink-0"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--siena-text-muted)] hover:text-[var(--siena-text)] hover:bg-[var(--siena-hover-overlay)] transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -146,54 +146,54 @@ export const ConflictResolutionModal: React.FC<
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-4">
-          <p className="text-[13px] text-[#9AA3B5] leading-relaxed">
+          <p className="text-[13px] text-[var(--siena-text-subtle)] leading-relaxed">
             {isFolderMode
               ? 'Вміст папки сейвів гри не збігається з очікуваним активним профілем. Оберіть, як зберегти поточні файли перед підміною:'
               : 'Файл у папці гри не збігається з очікуваним активним профілем. Оберіть, як зберегти цей файл перед підміною:'}
           </p>
 
           {/* Detected File Info */}
-          <div className="rounded-xl bg-[#0B0D12] border border-white/[0.08] p-3.5 grid grid-cols-3 gap-3 text-[12px]">
+          <div className="rounded-xl bg-[var(--siena-surface-inset)] border border-[var(--siena-border)] p-3.5 grid grid-cols-3 gap-3 text-[12px]">
             <div className="min-w-0">
-              <span className="block text-[#8B94A6] mb-0.5">
+              <span className="block text-[var(--siena-text-muted)] mb-0.5">
                 {isFolderMode ? 'Папка / час' : 'Файл / час'}
               </span>
               <span
                 data-testid="conflict-file-label"
-                className="font-mono text-slate-100 block truncate"
+                className="font-mono text-[var(--siena-text)] block truncate"
               >
                 {isFolderMode
                   ? formatFileCount(gameFolderFile.fileCount ?? 1)
                   : gameFolderFile.fileName}
               </span>
-              <span className="font-mono text-[#8B94A6] tabular-nums">
+              <span className="font-mono text-[var(--siena-text-muted)] tabular-nums">
                 {formatDateTime(gameFolderFile.mtime)}
               </span>
             </div>
             <div>
-              <span className="block text-[#8B94A6] mb-0.5">Розмір</span>
-              <span className="font-mono text-slate-100 tabular-nums">
+              <span className="block text-[var(--siena-text-muted)] mb-0.5">Розмір</span>
+              <span className="font-mono text-[var(--siena-text)] tabular-nums">
                 {formatBytes(gameFolderFile.fileSizeBytes)}
               </span>
             </div>
             <div>
-              <span className="block text-[#8B94A6] mb-0.5">SHA-256</span>
-              <code className="font-mono text-[#E5A93C]">
+              <span className="block text-[var(--siena-text-muted)] mb-0.5">SHA-256</span>
+              <code className="font-mono text-[var(--siena-accent-text)]">
                 {shortHash(gameFolderFile.fileHash)}
               </code>
             </div>
           </div>
 
           {/* Action 1: Save as new profile */}
-          <div className="rounded-xl bg-[#181D27] border border-white/[0.08] p-4 flex flex-col gap-2.5">
-            <div className="flex items-center gap-2 text-[13.5px] font-semibold text-slate-100">
+          <div className="rounded-xl bg-[var(--siena-surface-2)] border border-[var(--siena-border)] p-4 flex flex-col gap-2.5">
+            <div className="flex items-center gap-2 text-[13.5px] font-semibold text-[var(--siena-text)]">
               <FilePlus2
-                className="w-4 h-4 text-[#E5A93C] shrink-0"
+                className="w-4 h-4 text-[var(--siena-accent)] shrink-0"
                 aria-hidden="true"
               />
               <span>Зберегти як новий профіль</span>
             </div>
-            <p className="text-[12px] text-[#8B94A6]">
+            <p className="text-[12px] text-[var(--siena-text-muted)]">
               {isFolderMode
                 ? `Збереже знайдений вміст папки у новий слот бібліотеки, після чого продовжить запуск «${targetProfile.name}».`
                 : `Збереже знайдений файл у новий слот бібліотеки, після чого продовжить запуск «${targetProfile.name}».`}
@@ -209,19 +209,19 @@ export const ConflictResolutionModal: React.FC<
                 }}
                 aria-label="Назва нового профілю для конфліктного файлу"
                 placeholder="Назва нового профілю"
-                className="flex-1 min-w-0 rounded-lg bg-[#0B0D12] border border-white/[0.09] focus:border-[#E5A93C]/70 px-3 py-2 text-[13px] text-slate-100 placeholder:text-[#5B6475] focus:outline-none"
+                className="flex-1 min-w-0 rounded-lg bg-[var(--siena-surface-inset)] border border-[var(--siena-border)] focus:border-[rgba(var(--siena-accent-rgb),0.7)] px-3 py-2 text-[13px] text-[var(--siena-text)] placeholder:text-[var(--siena-text-placeholder)] focus:outline-none"
               />
               <button
                 type="button"
                 disabled={isBusy}
                 onClick={handleSaveAsNew}
-                className="px-3.5 py-2 rounded-lg bg-gradient-to-b from-[#EAB34B] to-[#D4932A] hover:from-[#F0BC58] hover:to-[#DC9B32] disabled:opacity-60 text-[#141008] text-[12.5px] font-semibold whitespace-nowrap shrink-0 transition-all"
+                className="px-3.5 py-2 rounded-lg bg-gradient-to-b from-[var(--siena-accent)] to-[var(--siena-accent-dark)] hover:from-[var(--siena-accent-light)] hover:to-[var(--siena-accent)] disabled:opacity-60 text-[var(--siena-accent-contrast)] text-[12.5px] font-semibold whitespace-nowrap shrink-0 transition-all"
               >
                 Зберегти як новий
               </button>
             </div>
             {nameError && (
-              <p className="text-[12px] text-rose-400">{nameError}</p>
+              <p className="text-[12px] text-rose-400 light:text-rose-600">{nameError}</p>
             )}
           </div>
 
@@ -231,17 +231,17 @@ export const ConflictResolutionModal: React.FC<
               type="button"
               disabled={isBusy}
               onClick={() => handleAction({ action: 'update_active' })}
-              className="w-full text-left rounded-xl bg-[#181D27] hover:bg-[#1F2633] border border-white/[0.08] hover:border-white/[0.16] p-4 flex items-start gap-3 transition-colors disabled:opacity-60"
+              className="w-full text-left rounded-xl bg-[var(--siena-surface-2)] hover:bg-[var(--siena-surface-2-hover)] border border-[var(--siena-border)] hover:border-[var(--siena-border-hover)] p-4 flex items-start gap-3 transition-colors disabled:opacity-60"
             >
               <RefreshCw
-                className="w-4 h-4 text-[#34D399] shrink-0 mt-0.5"
+                className="w-4 h-4 text-[#34D399] light:text-emerald-600 shrink-0 mt-0.5"
                 aria-hidden="true"
               />
               <div className="min-w-0 flex-1">
-                <span className="block text-[13.5px] font-semibold text-slate-100">
+                <span className="block text-[13.5px] font-semibold text-[var(--siena-text)]">
                   Оновити активний профіль («{activeProfile.name}»)
                 </span>
-                <span className="mt-0.5 block text-[12px] text-[#8B94A6]">
+                <span className="mt-0.5 block text-[12px] text-[var(--siena-text-muted)]">
                   {isFolderMode
                     ? `Замінить збереження у слоті «${activeProfile.name}» поточним вмістом папки гри та продовжить запуск.`
                     : `Замінить файл у слоті «${activeProfile.name}» поточним файлом із папки гри та продовжить запуск.`}
@@ -258,14 +258,14 @@ export const ConflictResolutionModal: React.FC<
             className="w-full text-left rounded-xl bg-rose-500/[0.07] hover:bg-rose-500/[0.13] border border-rose-500/25 p-4 flex items-start gap-3 transition-colors disabled:opacity-60"
           >
             <Archive
-              className="w-4 h-4 text-rose-300 shrink-0 mt-0.5"
+              className="w-4 h-4 text-rose-300 light:text-rose-700 shrink-0 mt-0.5"
               aria-hidden="true"
             />
             <div className="min-w-0 flex-1">
-              <span className="block text-[13.5px] font-semibold text-rose-200">
+              <span className="block text-[13.5px] font-semibold text-rose-200 light:text-rose-800">
                 Бекап і перезаписати
               </span>
-              <span className="mt-0.5 block text-[12px] text-rose-200/75">
+              <span className="mt-0.5 block text-[12px] text-rose-200/75 light:text-rose-700/90">
                 {isFolderMode
                   ? `Збереже невідомий вміст папки у _backups/ та підмінить його профілем «${targetProfile.name}».`
                   : `Збереже невідомий файл у _backups/ та підмінить його профілем «${targetProfile.name}».`}
@@ -275,12 +275,12 @@ export const ConflictResolutionModal: React.FC<
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 border-t border-white/[0.08] bg-[#0F131B] flex items-center justify-end shrink-0">
+        <div className="px-6 py-3.5 border-t border-[var(--siena-border)] bg-[var(--siena-surface-footer)] flex items-center justify-end shrink-0">
           <button
             type="button"
             disabled={isBusy}
             onClick={onCancel}
-            className="px-4 py-2 rounded-lg bg-[#181D27] hover:bg-[#1F2633] border border-white/[0.08] text-[13px] font-medium text-slate-200 transition-colors"
+            className="px-4 py-2 rounded-lg bg-[var(--siena-surface-2)] hover:bg-[var(--siena-surface-2-hover)] border border-[var(--siena-border)] text-[13px] font-medium text-[var(--siena-text-secondary)] transition-colors"
           >
             Скасувати запуск
           </button>

@@ -4,8 +4,10 @@ import type {
   BuiltInCategoryCovers,
   CustomCategory,
   GameProject,
+  IconFrameMode,
   LibrarySortOrder,
 } from '../types/bridge';
+import { getAppIconFramePresentation } from '../utils/appIcons';
 import { formatCategoryCountLabel } from '../utils/hub';
 import {
   type OverlayResolvedCategory,
@@ -19,6 +21,7 @@ interface QuickOverlayViewProps {
   leftCategoryIds: string[];
   rightCategoryIds: string[];
   builtInCategoryCovers?: BuiltInCategoryCovers;
+  iconFrameMode?: IconFrameMode;
   sortOrder?: LibrarySortOrder;
   isStandaloneOverlay?: boolean;
   onLaunchItem: (item: GameProject) => void;
@@ -31,6 +34,7 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
   leftCategoryIds,
   rightCategoryIds,
   builtInCategoryCovers,
+  iconFrameMode = 'ambient_poster',
   sortOrder = 'recent',
   isStandaloneOverlay = false,
   onLaunchItem,
@@ -129,7 +133,7 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
         type="button"
         data-testid={`overlay-category-${cat.id}`}
         onClick={() => setActiveCategoryId(cat.id)}
-        className="group relative flex-1 min-h-0 w-full h-full rounded-2xl border border-[#E5A93C]/35 hover:border-[#E5A93C] bg-[#10141C]/82 backdrop-blur-md overflow-hidden shadow-[0_24px_64px_rgba(0,0,0,0.62)] text-left transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5A93C]"
+        className="group relative flex-1 min-h-0 w-full h-full rounded-2xl border border-[rgba(var(--siena-accent-rgb),0.35)] hover:border-[var(--siena-accent)] bg-[#10141C]/82 backdrop-blur-md overflow-hidden shadow-[0_24px_64px_rgba(0,0,0,0.62)] text-left transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--siena-accent)]"
       >
         {cat.coverDataUrl ? (
           <img
@@ -144,17 +148,17 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
             className={`absolute inset-0 flex items-center justify-center transition-transform duration-500 ease-out group-hover:scale-[1.03] ${
               cat.kind === 'builtin_apps' || cat.defaultItemType === 'app'
                 ? 'bg-[radial-gradient(ellipse_at_50%_28%,rgba(100,116,139,0.28),rgba(16,20,28,0.94)_64%,#0B0D12_100%)]'
-                : 'bg-[radial-gradient(ellipse_at_50%_28%,rgba(229,169,60,0.24),rgba(16,20,28,0.92)_64%,#0B0D12_100%)]'
+                : 'bg-[radial-gradient(ellipse_at_50%_28%,rgba(var(--siena-accent-rgb),0.24),rgba(16,20,28,0.92)_64%,#0B0D12_100%)]'
             }`}
           >
             {cat.kind === 'builtin_apps' || cat.defaultItemType === 'app' ? (
               <AppWindow
-                className="w-16 h-16 text-[#E5A93C]/30"
+                className="w-16 h-16 text-[rgba(var(--siena-accent-rgb),0.3)]"
                 aria-hidden="true"
               />
             ) : (
               <Gamepad2
-                className="w-16 h-16 text-[#E5A93C]/30"
+                className="w-16 h-16 text-[rgba(var(--siena-accent-rgb),0.3)]"
                 aria-hidden="true"
               />
             )}
@@ -170,7 +174,7 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
         {/* Subtle warm top rim highlight on hover */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#E5A93C]/0 to-transparent group-hover:via-[#E5A93C]/80 transition-all duration-300"
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[rgba(var(--siena-accent-rgb),0)] to-transparent group-hover:via-[rgba(var(--siena-accent-rgb),0.8)] transition-all duration-300"
         />
 
         <div
@@ -187,7 +191,7 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
           >
             {cat.name}
           </div>
-          <div className="mt-2 text-[13px] sm:text-[14px] text-[#F3C264] font-medium tabular-nums drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
+          <div className="mt-2 text-[13px] sm:text-[14px] text-[var(--siena-accent-light)] font-medium tabular-nums drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
             {formatCategoryCountLabel(cat.items.length)}
           </div>
         </div>
@@ -222,7 +226,7 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
             data-testid="overlay-back-btn"
             aria-label="Назад до лінії"
             onClick={handleBackToLine}
-            className="w-10 h-10 rounded-full bg-[#131720]/85 border border-white/15 hover:border-[#E5A93C]/70 text-white/80 hover:text-white shadow-xl flex items-center justify-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5A93C]"
+            className="w-10 h-10 rounded-full bg-[#131720]/85 border border-white/15 hover:border-[rgba(var(--siena-accent-rgb),0.7)] text-white/80 hover:text-white shadow-xl flex items-center justify-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--siena-accent)]"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -233,7 +237,7 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
           data-testid="overlay-close-btn"
           aria-label="Закрити оверлей"
           onClick={onClose}
-          className="w-10 h-10 rounded-full bg-[#131720]/85 border border-white/15 hover:border-[#E5A93C]/70 text-white/80 hover:text-white shadow-xl flex items-center justify-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5A93C]"
+          className="w-10 h-10 rounded-full bg-[#131720]/85 border border-white/15 hover:border-[rgba(var(--siena-accent-rgb),0.7)] text-white/80 hover:text-white shadow-xl flex items-center justify-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--siena-accent)]"
         >
           <X className="w-4 h-4" aria-hidden="true" />
         </button>
@@ -245,7 +249,7 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
           <div
             aria-hidden="true"
             data-testid="overlay-center-line"
-            className="pointer-events-none fixed left-1/2 -translate-x-1/2 top-16 bottom-6 w-[2px] bg-gradient-to-b from-transparent via-[#E5A93C] to-transparent shadow-[0_0_18px_rgba(229,169,60,0.55)]"
+            className="pointer-events-none fixed left-1/2 -translate-x-1/2 top-16 bottom-6 w-[2px] bg-gradient-to-b from-transparent via-[var(--siena-accent)] to-transparent shadow-[0_0_18px_rgba(var(--siena-accent-rgb),0.55)]"
           />
 
           <div
@@ -293,12 +297,12 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
               onClose();
             }
           }}
-          className="fixed inset-0 pt-24 pb-10 px-8 flex items-center justify-center overflow-y-auto overflow-x-hidden"
+          className="fixed inset-0 pt-24 pb-14 px-12 flex justify-center overflow-y-auto overflow-x-hidden"
         >
           {activeCategory.items.length === 0 ? (
             <div
               data-testid="overlay-empty-pill"
-              className="px-4 py-2 rounded-full bg-[#131720]/85 border border-white/15 text-[13px] text-slate-200 shadow-xl"
+              className="my-auto px-4 py-2 rounded-full bg-[#131720]/85 border border-white/15 text-[13px] text-slate-200 shadow-xl"
             >
               У цій категорії ще немає елементів
             </div>
@@ -310,57 +314,92 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
                   onClose();
                 }
               }}
-              className="max-w-4xl w-full flex flex-wrap items-center justify-center gap-6"
+              className="my-auto max-w-4xl w-full py-6 px-4 flex flex-wrap items-center justify-center gap-6"
             >
-              {activeCategory.items.map((item, index) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  data-testid={`overlay-tile-${item.id}`}
-                  onClick={() => {
-                    onLaunchItem(item);
-                    onClose();
-                  }}
-                  style={{ animationDelay: `${Math.min(index, 12) * 28}ms` }}
-                  className="animate-siena-tile-in group flex flex-col items-center gap-2 focus-visible:outline-none"
-                >
-                  <div
-                    className={`relative w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden bg-[#131720]/90 shadow-[0_14px_34px_rgba(0,0,0,0.65)] ring-1 transition-all duration-150 group-hover:scale-105 group-focus-visible:ring-2 group-focus-visible:ring-[#E5A93C] ${
-                      item.isMissing
-                        ? 'ring-rose-500/60 group-hover:ring-2 group-hover:ring-rose-400'
-                        : 'ring-white/15 group-hover:ring-2 group-hover:ring-[#E5A93C]'
-                    }`}
+              {activeCategory.items.map((item, index) => {
+                const iconFrame = getAppIconFramePresentation(
+                  item,
+                  iconFrameMode
+                );
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    data-testid={`overlay-tile-${item.id}`}
+                    onClick={() => {
+                      onLaunchItem(item);
+                      onClose();
+                    }}
+                    style={{
+                      animationDelay: `${Math.min(index, 12) * 28}ms`,
+                    }}
+                    className="animate-siena-tile-in group flex flex-col items-center gap-2 focus-visible:outline-none"
                   >
-                    {item.coverDataUrl ? (
-                      <img
-                        src={item.coverDataUrl}
-                        alt={item.name}
-                        referrerPolicy="no-referrer"
-                        className={`w-full h-full object-cover ${
-                          item.isMissing ? 'opacity-50 grayscale-[40%]' : ''
-                        }`}
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#1C2333] to-[#0E121B]">
-                        {item.itemType === 'app' ? (
-                          <AppWindow
-                            className="w-8 h-8 text-[#E5A93C]/80"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <Gamepad2
-                            className="w-8 h-8 text-[#E5A93C]/80"
-                            aria-hidden="true"
-                          />
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  <span className="max-w-[116px] truncate text-[12.5px] font-medium text-white/95 drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)] group-hover:text-[#F3C264] transition-colors">
-                    {item.name}
-                  </span>
-                </button>
-              ))}
+                    <div
+                      data-icon-frame={
+                        iconFrame.useZoomCrop
+                          ? 'obsidian_badge'
+                          : 'ambient_poster'
+                      }
+                      className={`relative w-24 h-24 sm:w-28 sm:h-28 ${
+                        iconFrame.isObsidianBadge
+                          ? 'rounded-[21.5%]'
+                          : 'rounded-2xl'
+                      } overflow-hidden shadow-[0_14px_34px_rgba(0,0,0,0.65)] ring-1 transition-all duration-150 group-hover:scale-105 group-focus-visible:ring-2 group-focus-visible:ring-[var(--siena-accent)] ${
+                        iconFrame.isObsidianBadge
+                          ? 'bg-[#121723]'
+                          : 'bg-[#131720]/90'
+                      } ${
+                        item.isMissing
+                          ? 'ring-rose-500/60 group-hover:ring-2 group-hover:ring-rose-400'
+                          : iconFrame.isObsidianBadge
+                            ? 'ring-white/[0.14] group-hover:ring-2 group-hover:ring-[var(--siena-accent)]'
+                            : 'ring-white/15 group-hover:ring-2 group-hover:ring-[var(--siena-accent)]'
+                      }`}
+                    >
+                      {item.coverDataUrl ? (
+                        <img
+                          src={item.coverDataUrl}
+                          alt={item.name}
+                          referrerPolicy="no-referrer"
+                          className={`w-full h-full object-cover object-center ${
+                            iconFrame.useZoomCrop
+                              ? 'scale-[1.84] origin-center'
+                              : ''
+                          } ${item.isMissing ? 'opacity-50 grayscale-[40%]' : ''}`}
+                        />
+                      ) : (
+                        <div
+                          className={`w-full h-full flex items-center justify-center ${
+                            iconFrame.isObsidianBadge
+                              ? 'bg-[#121723]'
+                              : 'bg-gradient-to-br from-[#1C2333] to-[#0E121B]'
+                          }`}
+                        >
+                          {item.itemType === 'app' ? (
+                            <AppWindow
+                              className={
+                                iconFrame.isObsidianBadge
+                                  ? 'w-11 h-11 sm:w-12 sm:h-12 text-[rgba(var(--siena-accent-rgb),0.85)]'
+                                  : 'w-8 h-8 text-[rgba(var(--siena-accent-rgb),0.8)]'
+                              }
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Gamepad2
+                              className="w-8 h-8 text-[rgba(var(--siena-accent-rgb),0.8)]"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <span className="max-w-[116px] truncate text-[12.5px] font-medium text-white/95 drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)] group-hover:text-[var(--siena-accent-light)] transition-colors">
+                      {item.name}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>

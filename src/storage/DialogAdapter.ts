@@ -3,11 +3,9 @@ import type {
   PickedFileResult,
   PickedLaunchTarget,
 } from '../types/dialogs';
-import { splitFilePath } from '../utils/launchTarget';
+import { resolveDesktopFilePath, splitFilePath } from '../utils/launchTarget';
 
-type ElectronFile = File & { path?: string };
-
-function openBrowserFilePicker(accept?: string): Promise<ElectronFile | null> {
+function openBrowserFilePicker(accept?: string): Promise<File | null> {
   if (typeof document === 'undefined') {
     return Promise.resolve(null);
   }
@@ -32,7 +30,7 @@ function openBrowserFilePicker(accept?: string): Promise<ElectronFile | null> {
       }
     };
 
-    const finish = (file: ElectronFile | null) => {
+    const finish = (file: File | null) => {
       if (settled) return;
       settled = true;
       cleanup();
@@ -40,7 +38,7 @@ function openBrowserFilePicker(accept?: string): Promise<ElectronFile | null> {
     };
 
     const handleChange = () => {
-      const picked = (input.files?.[0] as ElectronFile | undefined) ?? null;
+      const picked = input.files?.[0] ?? null;
       finish(picked);
     };
 
@@ -51,7 +49,7 @@ function openBrowserFilePicker(accept?: string): Promise<ElectronFile | null> {
     const handleWindowFocus = () => {
       window.setTimeout(() => {
         if (!settled) {
-          const picked = (input.files?.[0] as ElectronFile | undefined) ?? null;
+          const picked = input.files?.[0] ?? null;
           finish(picked);
         }
       }, 300);
@@ -98,7 +96,7 @@ export function createDialogAdapter(): DesktopDialogBridge {
       if (!file) {
         return null;
       }
-      const launchTarget = (file.path || file.name).trim();
+      const launchTarget = resolveDesktopFilePath(file);
       if (!launchTarget) {
         return null;
       }
@@ -114,7 +112,7 @@ export function createDialogAdapter(): DesktopDialogBridge {
       if (!file) {
         return null;
       }
-      const fullPath = (file.path || file.name).trim();
+      const fullPath = resolveDesktopFilePath(file);
       if (!fullPath) {
         return null;
       }

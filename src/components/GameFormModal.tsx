@@ -34,6 +34,7 @@ import { generateFallbackCover } from '../utils/defaultCovers';
 import {
   extractGameNameFromLaunchTarget,
   isSupportedShortcutFile,
+  resolveDesktopFilePath,
 } from '../utils/launchTarget';
 import { buildProfileStoragePreview } from '../utils/slug';
 import { type GameFormErrors, validateGameForm } from '../utils/syncStatus';
@@ -502,14 +503,11 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
     shortcutDragDepthRef.current = 0;
 
     const files = Array.from(e.dataTransfer.files);
-    const shortcutFile = files.find((f) => {
-      const electronPath = (f as File & { path?: string }).path;
-      return isSupportedShortcutFile(electronPath || f.name);
-    });
+    const shortcutFile = files.find((f) =>
+      isSupportedShortcutFile(resolveDesktopFilePath(f))
+    );
     if (shortcutFile) {
-      const fallbackPath = (
-        (shortcutFile as File & { path?: string }).path || shortcutFile.name
-      ).trim();
+      const fallbackPath = resolveDesktopFilePath(shortcutFile);
       void handleApplyPickedOrDroppedFile(fallbackPath, shortcutFile);
       return;
     }
@@ -872,7 +870,7 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-[var(--siena-backdrop)] backdrop-blur-sm p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           onClose();
@@ -913,27 +911,24 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
           shortcutDragDepthRef.current = 0;
           setIsShortcutDragOver(false);
           const files = Array.from(e.dataTransfer.files ?? []);
-          const shortcutFile = files.find((f) => {
-            const electronPath = (f as File & { path?: string }).path;
-            return isSupportedShortcutFile(electronPath || f.name);
-          });
+          const shortcutFile = files.find((f) =>
+            isSupportedShortcutFile(resolveDesktopFilePath(f))
+          );
           if (!shortcutFile) return;
           e.preventDefault();
           e.stopPropagation();
-          const fallbackPath = (
-            (shortcutFile as File & { path?: string }).path || shortcutFile.name
-          ).trim();
+          const fallbackPath = resolveDesktopFilePath(shortcutFile);
           void handleApplyPickedOrDroppedFile(fallbackPath, shortcutFile);
         }}
-        className={`w-full max-w-[760px] max-h-[90vh] flex flex-col rounded-2xl bg-[#131720] shadow-[0_24px_64px_rgba(0,0,0,0.65)] overflow-hidden transition-colors border ${
+        className={`w-full max-w-[760px] max-h-[90vh] flex flex-col rounded-2xl bg-[var(--siena-surface)] shadow-[var(--siena-shadow-modal)] overflow-hidden transition-colors border ${
           isShortcutDragOver
-            ? 'border-[#E5A93C] ring-1 ring-[#E5A93C]/50'
-            : 'border-white/[0.1]'
+            ? 'border-[var(--siena-accent)] ring-1 ring-[rgba(var(--siena-accent-rgb),0.5)]'
+            : 'border-[var(--siena-border-strong)]'
         }`}
       >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between shrink-0">
-          <h2 id={titleId} className="text-[17px] font-semibold text-slate-100">
+        <div className="px-6 py-4 border-b border-[var(--siena-border)] flex items-center justify-between shrink-0">
+          <h2 id={titleId} className="text-[17px] font-semibold text-[var(--siena-text)]">
             {mode === 'edit'
               ? isAppMode
                 ? 'Налаштування програми'
@@ -946,7 +941,7 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Закрити вікно"
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[#8B94A6] hover:text-slate-100 hover:bg-white/[0.07] transition-colors"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--siena-text-muted)] hover:text-[var(--siena-text)] hover:bg-[var(--siena-hover-overlay)] transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -962,10 +957,10 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
               {/* Left Column: 2:3 Cover Preview (Drag & Drop + Ctrl+V + Lookup) */}
               <div className="flex flex-col gap-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[12.5px] font-medium text-slate-300">
+                  <span className="text-[12.5px] font-medium text-[var(--siena-text-secondary)]">
                     Обкладинка
                   </span>
-                  <span className="text-[11px] text-[#8B94A6]">
+                  <span className="text-[11px] text-[var(--siena-text-muted)]">
                     Ctrl+V / Drop
                   </span>
                 </div>
@@ -989,10 +984,10 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                     setIsDragOver(false);
                   }}
                   onDrop={handleCoverDrop}
-                  className={`relative w-full max-w-[192px] aspect-[2/3] rounded-xl overflow-hidden bg-[#0B0D12] transition-all ${
+                  className={`relative w-full max-w-[192px] aspect-[2/3] rounded-xl overflow-hidden bg-[var(--siena-surface-inset)] transition-all ${
                     isDragOver
-                      ? 'border-2 border-dashed border-[#E5A93C] shadow-[0_0_20px_rgba(229,169,60,0.22)]'
-                      : 'border border-white/[0.1]'
+                      ? 'border-2 border-dashed border-[var(--siena-accent)] shadow-[0_0_20px_rgba(var(--siena-accent-rgb),0.22)]'
+                      : 'border border-[var(--siena-border-strong)]'
                   }`}
                 >
                   <img
@@ -1004,12 +999,12 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                   />
 
                   {isDragOver && (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-[#0B0D12]/60 text-center px-3 pointer-events-none">
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-[var(--siena-surface-inset)]/80 text-center px-3 pointer-events-none">
                       <Upload
-                        className="w-5 h-5 text-[#E5A93C]"
+                        className="w-5 h-5 text-[var(--siena-accent)]"
                         aria-hidden="true"
                       />
-                      <span className="text-[12px] font-medium text-[#F3C264]">
+                      <span className="text-[12px] font-medium text-[var(--siena-accent-text)]">
                         Відпустіть зображення
                       </span>
                     </div>
@@ -1029,10 +1024,10 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="w-full px-3 py-2 rounded-lg bg-[#181D27] hover:bg-[#1F2633] border border-white/[0.08] text-[12px] font-medium text-slate-200 inline-flex items-center justify-center gap-1.5 transition-colors"
+                  className="w-full px-3 py-2 rounded-lg bg-[var(--siena-surface-2)] hover:bg-[var(--siena-surface-2-hover)] border border-[var(--siena-border)] text-[12px] font-medium text-[var(--siena-text-secondary)] inline-flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <ImagePlus
-                    className="w-3.5 h-3.5 text-[#E5A93C] shrink-0"
+                    className="w-3.5 h-3.5 text-[var(--siena-accent)] shrink-0"
                     aria-hidden="true"
                   />
                   <span>Завантажити файл</span>
@@ -1052,7 +1047,7 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                       void runCoverSearch(values.name);
                     }
                   }}
-                  className="w-full px-3 py-2 rounded-lg bg-[#E5A93C]/[0.1] hover:bg-[#E5A93C]/[0.18] disabled:opacity-45 disabled:cursor-not-allowed border border-[#E5A93C]/35 text-[12px] font-medium text-[#F3C264] inline-flex items-center justify-center gap-1.5 transition-colors"
+                  className="w-full px-3 py-2 rounded-lg bg-[rgba(var(--siena-accent-rgb),0.1)] hover:bg-[rgba(var(--siena-accent-rgb),0.18)] disabled:opacity-45 disabled:cursor-not-allowed border border-[rgba(var(--siena-accent-rgb),0.35)] text-[12px] font-medium text-[var(--siena-accent-text)] inline-flex items-center justify-center gap-1.5 transition-colors"
                 >
                   {isSearchingCovers ? (
                     <Loader2
@@ -1085,7 +1080,7 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                   <button
                     type="button"
                     onClick={handleRemoveCover}
-                    className="w-full px-3 py-1 rounded-lg bg-transparent hover:bg-white/[0.05] text-[11.5px] text-[#8B94A6] hover:text-slate-200 transition-colors"
+                    className="w-full px-3 py-1 rounded-lg bg-transparent hover:bg-[var(--siena-hover-overlay)] text-[11.5px] text-[var(--siena-text-muted)] hover:text-[var(--siena-text)] transition-colors"
                   >
                     Прибрати обкладинку
                   </button>
@@ -1107,10 +1102,10 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                             onClick={() => void handleSelectCandidate(candidate)}
                             title={candidate.title}
                             aria-label={`Обрати обкладинку ${candidate.title}`}
-                            className={`relative aspect-[2/3] rounded-lg overflow-hidden bg-[#0B0D12] border transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                            className={`relative aspect-[2/3] rounded-lg overflow-hidden bg-[var(--siena-surface-inset)] border transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)] ${
                               isPicked
-                                ? 'border-[#E5A93C] ring-1 ring-[#E5A93C]/60 scale-[1.02]'
-                                : 'border-white/[0.1] hover:border-[#E5A93C]/60'
+                                ? 'border-[var(--siena-accent)] ring-1 ring-[rgba(var(--siena-accent-rgb),0.6)] scale-[1.02]'
+                                : 'border-[var(--siena-border-strong)] hover:border-[rgba(var(--siena-accent-rgb),0.6)]'
                             }`}
                           >
                             <img
@@ -1129,19 +1124,19 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                           cand.id === 'file-embedded-icon' ||
                           cand.id.startsWith('native-')
                       ) ? (
-                        <p className="text-[10.5px] text-emerald-400/85 leading-snug">
+                        <p className="text-[10.5px] text-emerald-400/85 light:text-emerald-700 leading-snug">
                           Іконку витягнуто безпосередньо з файлу
                         </p>
                       ) : (
                         !appIconLookupAdapter.isNative && (
-                          <p className="text-[10.5px] text-[#8B94A6] leading-snug">
+                          <p className="text-[10.5px] text-[var(--siena-text-muted)] leading-snug">
                             Щоб витягти іконку напряму з файлу, перетягніть або оберіть .exe через «Огляд»
                           </p>
                         )
                       )
                     ) : (
                       !coverLookupAdapter.isNative && (
-                        <p className="text-[10.5px] text-[#8B94A6] leading-snug">
+                        <p className="text-[10.5px] text-[var(--siena-text-muted)] leading-snug">
                           У .exe версії обкладинки автоматично підтягуються зі Steam
                         </p>
                       )
@@ -1150,7 +1145,7 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                 )}
 
                 {coverLookupEmpty && (
-                  <p className="text-[11.5px] text-[#8B94A6] leading-snug">
+                  <p className="text-[11.5px] text-[var(--siena-text-muted)] leading-snug">
                     {isAppMode
                       ? 'Іконку за цією назвою не знайдено'
                       : 'Обкладинок за цією назвою не знайдено'}
@@ -1158,7 +1153,7 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                 )}
 
                 {coverError && (
-                  <p className="text-[11.5px] text-rose-400 leading-snug">
+                  <p className="text-[11.5px] text-rose-400 light:text-rose-600 leading-snug">
                     {coverError}
                   </p>
                 )}
@@ -1169,10 +1164,10 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                 <div>
                   <label
                     htmlFor={nameId}
-                    className="block text-[12.5px] font-medium text-slate-300 mb-1.5"
+                    className="block text-[12.5px] font-medium text-[var(--siena-text-secondary)] mb-1.5"
                   >
                     {isAppMode ? 'Назва програми' : 'Назва гри'}{' '}
-                    <span className="text-[#E5A93C]">*</span>
+                    <span className="text-[var(--siena-accent-text)]">*</span>
                   </label>
                   <input
                     ref={nameInputRef}
@@ -1185,14 +1180,14 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                         ? 'Наприклад: OBS Studio'
                         : 'Наприклад: Dark Souls III'
                     }
-                    className={`w-full rounded-lg bg-[#0B0D12] border px-3 py-2 text-[13.5px] text-slate-100 placeholder:text-[#5B6475] focus:outline-none transition-colors ${
+                    className={`w-full rounded-lg bg-[var(--siena-surface-inset)] border px-3 py-2 text-[13.5px] text-[var(--siena-text)] placeholder:text-[var(--siena-text-placeholder)] focus:outline-none transition-colors ${
                       errors.name
                         ? 'border-rose-500/70 focus:border-rose-400'
-                        : 'border-white/[0.09] focus:border-[#E5A93C]/70'
+                        : 'border-[var(--siena-border)] focus:border-[rgba(var(--siena-accent-rgb),0.7)]'
                     }`}
                   />
                   {errors.name && (
-                    <p className="mt-1 text-[12px] text-rose-400">
+                    <p className="mt-1 text-[12px] text-rose-400 light:text-rose-600">
                       {errors.name}
                     </p>
                   )}
@@ -1201,12 +1196,12 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                 <div>
                   <label
                     htmlFor={launchTargetId}
-                    className="block text-[12.5px] font-medium text-slate-300 mb-1.5"
+                    className="block text-[12.5px] font-medium text-[var(--siena-text-secondary)] mb-1.5"
                   >
                     {isAppMode
                       ? 'Запуск програми (.exe або .lnk)'
                       : 'Запуск гри (.exe, .lnk або steam://)'}{' '}
-                    <span className="text-[#E5A93C]">*</span>
+                    <span className="text-[var(--siena-accent-text)]">*</span>
                   </label>
                   <div className="flex items-center gap-2">
                     <input
@@ -1219,27 +1214,27 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                           ? 'C:\\Program Files\\obs-studio\\bin\\64bit\\obs64.exe'
                           : 'D:\\Games\\Dark Souls III - Shortcut.lnk або steam://rungameid/374320'
                       }
-                      className={`flex-1 min-w-0 rounded-lg bg-[#0B0D12] border px-3 py-2 text-[13px] font-mono text-slate-100 placeholder:text-[#5B6475] focus:outline-none transition-colors ${
+                      className={`flex-1 min-w-0 rounded-lg bg-[var(--siena-surface-inset)] border px-3 py-2 text-[13px] font-mono text-[var(--siena-text)] placeholder:text-[var(--siena-text-placeholder)] focus:outline-none transition-colors ${
                         errors.launchTarget
                           ? 'border-rose-500/70 focus:border-rose-400'
-                          : 'border-white/[0.09] focus:border-[#E5A93C]/70'
+                          : 'border-[var(--siena-border)] focus:border-[rgba(var(--siena-accent-rgb),0.7)]'
                       }`}
                     />
                     <button
                       type="button"
                       data-testid="browse-launch-target-btn"
                       onClick={() => void handleBrowseLaunchTarget()}
-                      className="px-3 py-2 rounded-lg bg-[#181D27] hover:bg-[#1F2633] border border-white/[0.08] text-[12.5px] font-medium text-slate-200 inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C]"
+                      className="px-3 py-2 rounded-lg bg-[var(--siena-surface-2)] hover:bg-[var(--siena-surface-2-hover)] border border-[var(--siena-border)] text-[12.5px] font-medium text-[var(--siena-text-secondary)] inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)]"
                     >
                       <FolderOpen
-                        className="w-3.5 h-3.5 text-[#E5A93C] shrink-0"
+                        className="w-3.5 h-3.5 text-[var(--siena-accent)] shrink-0"
                         aria-hidden="true"
                       />
                       <span>Огляд</span>
                     </button>
                   </div>
                   {errors.launchTarget && (
-                    <p className="mt-1 text-[12px] text-rose-400">
+                    <p className="mt-1 text-[12px] text-rose-400 light:text-rose-600">
                       {errors.launchTarget}
                     </p>
                   )}
@@ -1249,7 +1244,7 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                 <div ref={categoryDropdownRef} className="relative">
                   <label
                     htmlFor={categoryIdFieldId}
-                    className="block text-[12.5px] font-medium text-slate-300 mb-1.5"
+                    className="block text-[12.5px] font-medium text-[var(--siena-text-secondary)] mb-1.5"
                   >
                     Категорія
                   </label>
@@ -1262,22 +1257,22 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                     onClick={() =>
                       setIsCategoryDropdownOpen((prev) => !prev)
                     }
-                    className="w-full rounded-lg bg-[#0B0D12] border border-white/[0.09] hover:border-white/[0.18] focus:border-[#E5A93C]/70 px-3 py-2 text-[13px] text-slate-100 flex items-center justify-between gap-2 transition-colors focus:outline-none"
+                    className="w-full rounded-lg bg-[var(--siena-surface-inset)] border border-[var(--siena-border)] hover:border-[var(--siena-border-hover)] focus:border-[rgba(var(--siena-accent-rgb),0.7)] px-3 py-2 text-[13px] text-[var(--siena-text)] flex items-center justify-between gap-2 transition-colors focus:outline-none"
                   >
                     <span className="flex items-center gap-2 min-w-0 truncate">
                       <FolderKanban
                         className={`w-3.5 h-3.5 shrink-0 ${
                           selectedCategoryObj
-                            ? 'text-[#E5A93C]'
-                            : 'text-[#8B94A6]'
+                            ? 'text-[var(--siena-accent)]'
+                            : 'text-[var(--siena-text-muted)]'
                         }`}
                         aria-hidden="true"
                       />
                       <span
                         className={`truncate ${
                           selectedCategoryObj
-                            ? 'text-slate-100'
-                            : 'text-[#9AA3B5]'
+                            ? 'text-[var(--siena-text)]'
+                            : 'text-[var(--siena-text-subtle)]'
                         }`}
                       >
                         {selectedCategoryObj
@@ -1286,7 +1281,7 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                       </span>
                     </span>
                     <ChevronDown
-                      className={`w-4 h-4 text-[#8B94A6] shrink-0 transition-transform duration-150 ${
+                      className={`w-4 h-4 text-[var(--siena-text-muted)] shrink-0 transition-transform duration-150 ${
                         isCategoryDropdownOpen ? 'rotate-180' : ''
                       }`}
                       aria-hidden="true"
@@ -1298,7 +1293,7 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                       role="listbox"
                       aria-label="Вибір категорії"
                       data-testid="game-form-category-menu"
-                      className="absolute left-0 right-0 mt-1.5 z-30 max-h-48 overflow-y-auto rounded-xl bg-[#131720] border border-white/[0.12] shadow-[0_18px_40px_rgba(0,0,0,0.7)] p-1"
+                      className="absolute left-0 right-0 mt-1.5 z-30 max-h-48 overflow-y-auto rounded-xl bg-[var(--siena-surface)] border border-[var(--siena-border-strong)] shadow-[var(--siena-shadow-modal)] p-1"
                     >
                       <button
                         type="button"
@@ -1311,8 +1306,8 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                         }}
                         className={`w-full px-3 py-2 rounded-lg text-left text-[13px] flex items-center justify-between gap-2 transition-colors ${
                           !selectedCategoryObj
-                            ? 'bg-[#E5A93C]/[0.14] text-[#F3C264]'
-                            : 'text-slate-300 hover:bg-white/[0.06]'
+                            ? 'bg-[rgba(var(--siena-accent-rgb),0.14)] text-[var(--siena-accent-text)]'
+                            : 'text-[var(--siena-text-secondary)] hover:bg-[var(--siena-hover-overlay)]'
                         }`}
                       >
                         <span>Без категорії</span>
@@ -1336,8 +1331,8 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                             }}
                             className={`w-full px-3 py-2 rounded-lg text-left text-[13px] flex items-center justify-between gap-2 transition-colors ${
                               isPicked
-                                ? 'bg-[#E5A93C]/[0.14] text-[#F3C264]'
-                                : 'text-slate-200 hover:bg-white/[0.06]'
+                                ? 'bg-[rgba(var(--siena-accent-rgb),0.14)] text-[var(--siena-accent-text)]'
+                                : 'text-[var(--siena-text-secondary)] hover:bg-[var(--siena-hover-overlay)]'
                             }`}
                           >
                             <span className="truncate">{cat.name}</span>
@@ -1356,15 +1351,15 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
 
                 {/* Custom Toggle Switch: Керувати сейвами (міст) — Games only */}
                 {!isAppMode && (
-                  <div className="rounded-xl bg-[#0B0D12]/80 border border-white/[0.07] px-4 py-3 flex items-start justify-between gap-4">
+                  <div className="rounded-xl bg-[var(--siena-surface-inset-soft)] border border-[var(--siena-border-subtle)] px-4 py-3 flex items-start justify-between gap-4">
                     <div className="min-w-0">
                       <label
                         htmlFor={bridgeToggleId}
-                        className="block text-[13px] font-semibold text-slate-100 cursor-pointer"
+                        className="block text-[13px] font-semibold text-[var(--siena-text)] cursor-pointer"
                       >
                         Керувати сейвами (міст)
                       </label>
-                      <p className="mt-0.5 text-[11.5px] text-[#8B94A6] leading-snug">
+                      <p className="mt-0.5 text-[11.5px] text-[var(--siena-text-muted)] leading-snug">
                         Вимкніть, щоб використовувати гру просто як ярлик у
                         бібліотеці без підміни сейвів і бекапів
                       </p>
@@ -1376,17 +1371,17 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                       role="switch"
                       aria-checked={values.saveBridgeEnabled}
                       onClick={handleToggleSaveBridge}
-                      className={`relative mt-0.5 w-11 h-6 rounded-full transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5A93C] ${
+                      className={`relative mt-0.5 w-11 h-6 rounded-full transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--siena-accent)] ${
                         values.saveBridgeEnabled
-                          ? 'bg-[#E5A93C]'
-                          : 'bg-[#1F2633] border border-white/[0.12]'
+                          ? 'bg-[var(--siena-accent)]'
+                          : 'bg-[var(--siena-switch-off-bg)] border border-[var(--siena-border-strong)]'
                       }`}
                     >
                       <span
                         className={`block w-4 h-4 rounded-full transition-transform duration-150 ${
                           values.saveBridgeEnabled
-                            ? 'translate-x-6 bg-[#141008]'
-                            : 'translate-x-1 bg-slate-400'
+                            ? 'translate-x-6 bg-[var(--siena-accent-contrast)]'
+                            : 'translate-x-1 bg-[var(--siena-switch-off-thumb)]'
                         }`}
                       />
                     </button>
@@ -1398,14 +1393,14 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                   <div className="flex flex-col gap-4">
                     {/* Save Mode Segmented Pill Toggle */}
                     <div className="flex flex-col gap-1.5">
-                      <span className="text-[12.5px] font-medium text-slate-300">
+                      <span className="text-[12.5px] font-medium text-[var(--siena-text-secondary)]">
                         Режим збережень
                       </span>
                       <div
                         role="radiogroup"
                         aria-label="Режим збережень"
                         data-testid="save-mode-group"
-                        className="inline-flex p-1 rounded-xl bg-[#0B0D12] border border-white/[0.08] w-full sm:w-fit"
+                        className="inline-flex p-1 rounded-xl bg-[var(--siena-surface-inset)] border border-[var(--siena-border)] w-full sm:w-fit"
                       >
                         <button
                           type="button"
@@ -1413,10 +1408,10 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                           aria-checked={!isFolderMode}
                           data-testid="save-mode-file"
                           onClick={() => handleSaveModeChange('file')}
-                          className={`flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-[12.5px] font-medium transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                          className={`flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-[12.5px] font-medium transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)] ${
                             !isFolderMode
-                              ? 'bg-[#E5A93C]/[0.16] text-[#F3C264] border border-[#E5A93C]/45 shadow-[0_0_12px_rgba(229,169,60,0.12)]'
-                              : 'text-[#8B94A6] hover:text-slate-200 border border-transparent'
+                              ? 'bg-[rgba(var(--siena-accent-rgb),0.16)] text-[var(--siena-accent-text)] border border-[rgba(var(--siena-accent-rgb),0.45)] shadow-[0_0_12px_rgba(var(--siena-accent-rgb),0.12)]'
+                              : 'text-[var(--siena-text-muted)] hover:text-[var(--siena-text-secondary)] border border-transparent'
                           }`}
                         >
                           Один файл
@@ -1427,10 +1422,10 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                           aria-checked={isFolderMode}
                           data-testid="save-mode-folder"
                           onClick={() => handleSaveModeChange('folder')}
-                          className={`flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-[12.5px] font-medium transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                          className={`flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-[12.5px] font-medium transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)] ${
                             isFolderMode
-                              ? 'bg-[#E5A93C]/[0.16] text-[#F3C264] border border-[#E5A93C]/45 shadow-[0_0_12px_rgba(229,169,60,0.12)]'
-                              : 'text-[#8B94A6] hover:text-slate-200 border border-transparent'
+                              ? 'bg-[rgba(var(--siena-accent-rgb),0.16)] text-[var(--siena-accent-text)] border border-[rgba(var(--siena-accent-rgb),0.45)] shadow-[0_0_12px_rgba(var(--siena-accent-rgb),0.12)]'
+                              : 'text-[var(--siena-text-muted)] hover:text-[var(--siena-text-secondary)] border border-transparent'
                           }`}
                         >
                           Вся папка
@@ -1439,7 +1434,7 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                       {isFolderMode && (
                         <p
                           data-testid="folder-mode-helper"
-                          className="text-[11.5px] text-[#8B94A6] leading-snug"
+                          className="text-[11.5px] text-[var(--siena-text-muted)] leading-snug"
                         >
                           Синхронізується, бекапиться й підміняється весь вміст папки сейвів цілком
                         </p>
@@ -1447,15 +1442,15 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                     </div>
 
                     {!isFolderMode && (
-                      <div className="flex items-center justify-between gap-3 rounded-xl bg-[#181D27]/75 border border-white/[0.07] px-3.5 py-2.5">
-                        <span className="text-[12px] text-[#9AA3B5] leading-snug">
+                      <div className="flex items-center justify-between gap-3 rounded-xl bg-[var(--siena-surface-2)] border border-[var(--siena-border-subtle)] px-3.5 py-2.5">
+                        <span className="text-[12px] text-[var(--siena-text-subtle)] leading-snug">
                           Оберіть існуючий файл сейву, щоб заповнити папку й назву за 1 клік
                         </span>
                         <button
                           type="button"
                           data-testid="pick-save-file-btn"
                           onClick={() => void handlePickSaveFile()}
-                          className="px-3 py-1.5 rounded-lg bg-[#E5A93C]/[0.12] hover:bg-[#E5A93C]/[0.2] border border-[#E5A93C]/40 text-[12px] font-medium text-[#F3C264] inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C]"
+                          className="px-3 py-1.5 rounded-lg bg-[rgba(var(--siena-accent-rgb),0.12)] hover:bg-[rgba(var(--siena-accent-rgb),0.2)] border border-[rgba(var(--siena-accent-rgb),0.4)] text-[12px] font-medium text-[var(--siena-accent-text)] inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)]"
                         >
                           <FileSearch
                             className="w-3.5 h-3.5 shrink-0"
@@ -1469,9 +1464,9 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                     <div>
                       <label
                         htmlFor={saveDirId}
-                        className="block text-[12.5px] font-medium text-slate-300 mb-1.5"
+                        className="block text-[12.5px] font-medium text-[var(--siena-text-secondary)] mb-1.5"
                       >
-                        Папка сейвів гри <span className="text-[#E5A93C]">*</span>
+                        Папка сейвів гри <span className="text-[var(--siena-accent-text)]">*</span>
                       </label>
                       <div className="flex items-center gap-2">
                         <input
@@ -1486,10 +1481,10 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                               ? 'C:\\Users\\User\\Documents\\My Games\\Skyrim Special Edition\\Saves'
                               : 'C:\\Users\\User\\AppData\\Roaming\\DarkSoulsIII\\0110000100000001'
                           }
-                          className={`flex-1 min-w-0 rounded-lg bg-[#0B0D12] border px-3 py-2 text-[13px] font-mono text-slate-100 placeholder:text-[#5B6475] focus:outline-none transition-colors ${
+                          className={`flex-1 min-w-0 rounded-lg bg-[var(--siena-surface-inset)] border px-3 py-2 text-[13px] font-mono text-[var(--siena-text)] placeholder:text-[var(--siena-text-placeholder)] focus:outline-none transition-colors ${
                             errors.gameSaveDir
                               ? 'border-rose-500/70 focus:border-rose-400'
-                              : 'border-white/[0.09] focus:border-[#E5A93C]/70'
+                              : 'border-[var(--siena-border)] focus:border-[rgba(var(--siena-accent-rgb),0.7)]'
                           }`}
                         />
                         {isFolderMode && (
@@ -1499,10 +1494,10 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                             onClick={() => void handleBrowseSaveDir()}
                             title="Огляд папки сейвів"
                             aria-label="Обрати папку сейвів гри"
-                            className="px-3 py-2 rounded-lg bg-[#181D27] hover:bg-[#1F2633] border border-white/[0.08] text-[12.5px] font-medium text-slate-200 inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C]"
+                            className="px-3 py-2 rounded-lg bg-[var(--siena-surface-2)] hover:bg-[var(--siena-surface-2-hover)] border border-[var(--siena-border)] text-[12.5px] font-medium text-[var(--siena-text-secondary)] inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)]"
                           >
                             <FolderOpen
-                              className="w-3.5 h-3.5 text-[#E5A93C] shrink-0"
+                              className="w-3.5 h-3.5 text-[var(--siena-accent)] shrink-0"
                               aria-hidden="true"
                             />
                             <span>Огляд</span>
@@ -1510,7 +1505,7 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                         )}
                       </div>
                       {errors.gameSaveDir && (
-                        <p className="mt-1 text-[12px] text-rose-400">
+                        <p className="mt-1 text-[12px] text-rose-400 light:text-rose-600">
                           {errors.gameSaveDir}
                         </p>
                       )}
@@ -1520,10 +1515,10 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                       <div>
                         <label
                           htmlFor={saveFileId}
-                          className="block text-[12.5px] font-medium text-slate-300 mb-1.5"
+                          className="block text-[12.5px] font-medium text-[var(--siena-text-secondary)] mb-1.5"
                         >
                           Назва файлу сейву{' '}
-                          <span className="text-[#E5A93C]">*</span>
+                          <span className="text-[var(--siena-accent-text)]">*</span>
                         </label>
                         <input
                           id={saveFileId}
@@ -1533,14 +1528,14 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                             updateField('saveFileName', e.target.value)
                           }
                           placeholder="DS30000.co2"
-                          className={`w-full rounded-lg bg-[#0B0D12] border px-3 py-2 text-[13px] font-mono text-slate-100 placeholder:text-[#5B6475] focus:outline-none transition-colors ${
+                          className={`w-full rounded-lg bg-[var(--siena-surface-inset)] border px-3 py-2 text-[13px] font-mono text-[var(--siena-text)] placeholder:text-[var(--siena-text-placeholder)] focus:outline-none transition-colors ${
                             errors.saveFileName
                               ? 'border-rose-500/70 focus:border-rose-400'
-                              : 'border-white/[0.09] focus:border-[#E5A93C]/70'
+                              : 'border-[var(--siena-border)] focus:border-[rgba(var(--siena-accent-rgb),0.7)]'
                           }`}
                         />
                         {errors.saveFileName && (
-                          <p className="mt-1 text-[12px] text-rose-400">
+                          <p className="mt-1 text-[12px] text-rose-400 light:text-rose-600">
                             {errors.saveFileName}
                           </p>
                         )}
@@ -1550,10 +1545,10 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                     <div>
                       <label
                         htmlFor={storageRootId}
-                        className="block text-[12.5px] font-medium text-slate-300 mb-1.5"
+                        className="block text-[12.5px] font-medium text-[var(--siena-text-secondary)] mb-1.5"
                       >
                         Базова папка-сховище{' '}
-                        <span className="text-[#E5A93C]">*</span>
+                        <span className="text-[var(--siena-accent-text)]">*</span>
                       </label>
                       <div className="flex items-center gap-2">
                         <input
@@ -1564,10 +1559,10 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                             updateField('storageRootDir', e.target.value)
                           }
                           placeholder="D:\Games\ProjectSiena"
-                          className={`flex-1 min-w-0 rounded-lg bg-[#0B0D12] border px-3 py-2 text-[13px] font-mono text-slate-100 placeholder:text-[#5B6475] focus:outline-none transition-colors ${
+                          className={`flex-1 min-w-0 rounded-lg bg-[var(--siena-surface-inset)] border px-3 py-2 text-[13px] font-mono text-[var(--siena-text)] placeholder:text-[var(--siena-text-placeholder)] focus:outline-none transition-colors ${
                             errors.storageRootDir
                               ? 'border-rose-500/70 focus:border-rose-400'
-                              : 'border-white/[0.09] focus:border-[#E5A93C]/70'
+                              : 'border-[var(--siena-border)] focus:border-[rgba(var(--siena-accent-rgb),0.7)]'
                           }`}
                         />
                         <button
@@ -1576,27 +1571,27 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                           onClick={() => void handleBrowseStorageRoot()}
                           title="Огляд папки"
                           aria-label="Обрати базову папку-сховище"
-                          className="px-3 py-2 rounded-lg bg-[#181D27] hover:bg-[#1F2633] border border-white/[0.08] text-[12.5px] font-medium text-slate-200 inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C]"
+                          className="px-3 py-2 rounded-lg bg-[var(--siena-surface-2)] hover:bg-[var(--siena-surface-2-hover)] border border-[var(--siena-border)] text-[12.5px] font-medium text-[var(--siena-text-secondary)] inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)]"
                         >
                           <FolderOpen
-                            className="w-3.5 h-3.5 text-[#E5A93C] shrink-0"
+                            className="w-3.5 h-3.5 text-[var(--siena-accent)] shrink-0"
                             aria-hidden="true"
                           />
                           <span>Огляд</span>
                         </button>
                       </div>
                       {errors.storageRootDir && (
-                        <p className="mt-1 text-[12px] text-rose-400">
+                        <p className="mt-1 text-[12px] text-rose-400 light:text-rose-600">
                           {errors.storageRootDir}
                         </p>
                       )}
 
                       {/* Live Subfolder Path Preview */}
-                      <div className="mt-2 px-3 py-2 rounded-lg bg-[#0B0D12]/70 border border-white/[0.05] text-[11.5px] text-[#8B94A6] flex flex-col gap-0.5">
+                      <div className="mt-2 px-3 py-2 rounded-lg bg-[var(--siena-surface-inset-soft)] border border-[var(--siena-border-subtle)] text-[11.5px] text-[var(--siena-text-muted)] flex flex-col gap-0.5">
                         <span>Підпапка профілів гри:</span>
                         <code
                           data-testid="storage-preview-path"
-                          className="font-mono text-[#E5A93C]/90 break-all"
+                          className="font-mono text-[var(--siena-accent-text)] break-all"
                         >
                           {subfolderPreview}
                         </code>
@@ -1606,13 +1601,13 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                     {/* Cloud Saves Tip */}
                     <div
                       data-testid="cloud-saves-tip"
-                      className="rounded-xl bg-[#181D27]/70 border border-white/[0.07] px-3.5 py-2.5 flex items-start gap-2.5"
+                      className="rounded-xl bg-[var(--siena-surface-2)] border border-[var(--siena-border-subtle)] px-3.5 py-2.5 flex items-start gap-2.5"
                     >
                       <Info
-                        className="w-4 h-4 text-[#E5A93C]/85 shrink-0 mt-0.5"
+                        className="w-4 h-4 text-[var(--siena-accent-text)] shrink-0 mt-0.5"
                         aria-hidden="true"
                       />
-                      <p className="text-[12px] text-[#9AA3B5] leading-relaxed">
+                      <p className="text-[12px] text-[var(--siena-text-subtle)] leading-relaxed">
                         Порада: для стабільної підміни сейвів краще вимкнути
                         хмарні збереження (Steam Cloud, Epic Cloud тощо) у
                         налаштуваннях гри, щоб хмара не перезаписувала локальний
@@ -1626,13 +1621,13 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
           </div>
 
           {/* Footer */}
-          <div className="px-6 py-4 border-t border-white/[0.08] bg-[#0F131B] flex items-center justify-between gap-3 shrink-0">
+          <div className="px-6 py-4 border-t border-[var(--siena-border)] bg-[var(--siena-surface-footer)] flex items-center justify-between gap-3 shrink-0">
             <div>
               {mode === 'edit' && onRequestDelete && (
                 <button
                   type="button"
                   onClick={onRequestDelete}
-                  className="px-3.5 py-2 rounded-lg border border-rose-500/25 bg-rose-500/[0.08] hover:bg-rose-500/[0.16] text-rose-300 text-[13px] font-medium inline-flex items-center gap-2 transition-colors"
+                  className="px-3.5 py-2 rounded-lg border border-rose-500/25 bg-rose-500/[0.08] hover:bg-rose-500/[0.16] text-rose-300 light:text-rose-700 text-[13px] font-medium inline-flex items-center gap-2 transition-colors"
                 >
                   <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{isAppMode ? 'Видалити програму' : 'Видалити гру'}</span>
@@ -1644,14 +1639,14 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-lg bg-[#181D27] hover:bg-[#1F2633] border border-white/[0.08] text-[13px] font-medium text-slate-200 transition-colors"
+                className="px-4 py-2 rounded-lg bg-[var(--siena-surface-2)] hover:bg-[var(--siena-surface-2-hover)] border border-[var(--siena-border)] text-[13px] font-medium text-[var(--siena-text-secondary)] transition-colors"
               >
                 Скасувати
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="px-5 py-2 rounded-lg bg-gradient-to-b from-[#EAB34B] to-[#D4932A] hover:from-[#F0BC58] hover:to-[#DC9B32] disabled:opacity-60 text-[#141008] text-[13px] font-semibold transition-all"
+                className="px-5 py-2 rounded-lg bg-gradient-to-b from-[var(--siena-accent)] to-[var(--siena-accent-dark)] hover:from-[var(--siena-accent-light)] hover:to-[var(--siena-accent)] disabled:opacity-60 text-[var(--siena-accent-contrast)] text-[13px] font-semibold transition-all"
               >
                 {mode === 'edit'
                   ? 'Зберегти зміни'

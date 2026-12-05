@@ -674,6 +674,120 @@ export function computeDirectDockLayout(
   };
 }
 
+export interface DirectDockBleedParams {
+  clampedTileSize: number;
+  tileGapPx: number;
+  effectiveColumns: number;
+  itemCount: number;
+  requestedRows: number;
+  showLabels: boolean;
+  showSearch: boolean;
+  searchPosition: DirectOverlaySearchPosition;
+  hasTopCenterSearch: boolean;
+  hasBottomCenterSearch: boolean;
+  isSearching: boolean;
+  availableHeightPx: number;
+  gridWidthPx: number;
+  maxOuterWidthPx: number;
+}
+
+export interface DirectDockBleedResult {
+  bleedX: number;
+  bleedTop: number;
+  bleedBottom: number;
+  needsScroll: boolean;
+  totalRows: number;
+  estimatedRowHeight: number;
+  maxHeightPx: number | null;
+}
+
+/**
+ * Computes dynamic bleed padding (for 1.16x hover scale, 3D perspective tilt,
+ * ambient glow rings, bottom labels, and center-search vertical pushes) and
+ * determines whether vertical scrolling is actually required.
+ */
+export function computeDirectDockBleed(
+  params: DirectDockBleedParams
+): DirectDockBleedResult {
+  const {
+    clampedTileSize,
+    tileGapPx,
+    effectiveColumns,
+    itemCount,
+    requestedRows,
+    showLabels,
+    showSearch,
+    searchPosition,
+    hasTopCenterSearch,
+    hasBottomCenterSearch,
+    isSearching,
+    availableHeightPx,
+    gridWidthPx,
+    maxOuterWidthPx,
+  } = params;
+
+  const hoverTiltGlowBleed = Math.ceil(clampedTileSize * 0.22) + 20;
+  const centerNudgeExtraY =
+    showSearch && searchPosition === 'center' && !isSearching ? 30 : 0;
+  const labelScaleExtraY = showLabels
+    ? Math.ceil(clampedTileSize * 0.08) + 10
+    : 0;
+
+  const bleedTop = hasTopCenterSearch
+    ? Math.max(84, hoverTiltGlowBleed + 28)
+    : hoverTiltGlowBleed + centerNudgeExtraY;
+
+  const bleedBottom = hasBottomCenterSearch
+    ? Math.max(100, hoverTiltGlowBleed + labelScaleExtraY + 24)
+    : hoverTiltGlowBleed + centerNudgeExtraY + labelScaleExtraY;
+
+  const safeCols = Math.max(1, Math.floor(effectiveColumns));
+  const totalRows = itemCount <= 0 ? 0 : Math.ceil(itemCount / safeCols);
+  const estimatedRowHeight = clampedTileSize + (showLabels ? 28 : 4);
+  const contentGridHeight =
+    totalRows * estimatedRowHeight + Math.max(0, totalRows - 1) * tileGapPx;
+  const safeAvailableHeight = Math.max(estimatedRowHeight + 48, availableHeightPx);
+
+  const exceedsExplicitRows =
+    !isSearching && requestedRows > 0 && totalRows > requestedRows;
+  const exceedsViewportHeight =
+    totalRows > 0 && contentGridHeight + bleedTop + bleedBottom > safeAvailableHeight;
+
+  const needsScroll = totalRows > 0 && (exceedsExplicitRows || exceedsViewportHeight);
+
+  const maxFittingHorizontalBleed = Math.max(
+    DIRECT_DOCK_SCROLL_PADDING,
+    Math.floor((maxOuterWidthPx - gridWidthPx) / 2)
+  );
+  const bleedX = needsScroll
+    ? Math.min(hoverTiltGlowBleed, maxFittingHorizontalBleed)
+    : hoverTiltGlowBleed;
+
+  let maxHeightPx: number | null = null;
+  if (needsScroll) {
+    if (exceedsExplicitRows) {
+      const explicitHeight =
+        requestedRows * estimatedRowHeight +
+        Math.max(0, requestedRows - 1) * tileGapPx +
+        bleedTop +
+        bleedBottom;
+      maxHeightPx = Math.min(safeAvailableHeight, explicitHeight);
+    } else {
+      maxHeightPx = safeAvailableHeight;
+    }
+  }
+
+  return {
+    bleedX,
+    bleedTop,
+    bleedBottom,
+    needsScroll,
+    totalRows,
+    estimatedRowHeight,
+    maxHeightPx,
+  };
+}
+
 export interface RowBoundsLike {
   top: number;
   bottom: number;

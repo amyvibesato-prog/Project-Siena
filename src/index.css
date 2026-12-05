@@ -1,9 +1,97 @@
 @import "tailwindcss";
 
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+
 @layer base {
-  :root {
+  :root,
+  [data-theme="dark"] {
     color-scheme: dark;
     font-family: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    --siena-accent: #E5A93C;
+    --siena-accent-rgb: 229, 169, 60;
+    --siena-accent-light: #F3C264;
+    --siena-accent-dark: #C88B24;
+    --siena-accent-text: #F3C264;
+    --siena-accent-contrast: #141008;
+
+    --siena-bg: #0B0D12;
+    --siena-titlebar-bg: #0B0D12;
+    --siena-surface: #131720;
+    --siena-surface-soft: rgba(19, 23, 32, 0.85);
+    --siena-surface-glass: rgba(19, 23, 32, 0.94);
+    --siena-surface-2: #181D27;
+    --siena-surface-2-hover: #1F2633;
+    --siena-surface-3: #1C2333;
+    --siena-surface-inset: #0B0D12;
+    --siena-surface-inset-soft: rgba(11, 13, 18, 0.72);
+    --siena-surface-footer: #0F131B;
+    --siena-backdrop: rgba(0, 0, 0, 0.75);
+    --siena-drop-overlay: rgba(11, 13, 18, 0.85);
+    --siena-toast-bg: rgba(24, 29, 39, 0.95);
+
+    --siena-border: rgba(255, 255, 255, 0.08);
+    --siena-border-subtle: rgba(255, 255, 255, 0.06);
+    --siena-border-strong: rgba(255, 255, 255, 0.12);
+    --siena-border-hover: rgba(255, 255, 255, 0.22);
+
+    --siena-text: #F1F5F9;
+    --siena-text-secondary: #CBD5E1;
+    --siena-text-subtle: #9AA3B5;
+    --siena-text-muted: #8B94A6;
+    --siena-text-placeholder: #5B6475;
+
+    --siena-hover-overlay: rgba(255, 255, 255, 0.05);
+    --siena-hover-overlay-2: rgba(255, 255, 255, 0.08);
+    --siena-switch-off-bg: #0B0D12;
+    --siena-switch-off-thumb: #64748B;
+
+    --siena-shadow-card: 0 20px 56px rgba(0, 0, 0, 0.45);
+    --siena-shadow-island: 0 14px 38px rgba(0, 0, 0, 0.6);
+    --siena-shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.7);
+    --siena-scrollbar: rgba(255, 255, 255, 0.12);
+    --siena-scrollbar-hover: rgba(255, 255, 255, 0.22);
+  }
+
+  [data-theme="light"] {
+    color-scheme: light;
+    --siena-accent-text: #8D6314;
+
+    --siena-bg: #F3F5F9;
+    --siena-titlebar-bg: #FFFFFF;
+    --siena-surface: #FFFFFF;
+    --siena-surface-soft: rgba(255, 255, 255, 0.92);
+    --siena-surface-glass: rgba(255, 255, 255, 0.94);
+    --siena-surface-2: #EAEEF5;
+    --siena-surface-2-hover: #DDE4F0;
+    --siena-surface-3: #D5DCE8;
+    --siena-surface-inset: #EAEEF5;
+    --siena-surface-inset-soft: rgba(234, 238, 245, 0.78);
+    --siena-surface-footer: #F8FAFC;
+    --siena-backdrop: rgba(15, 23, 42, 0.42);
+    --siena-drop-overlay: rgba(243, 245, 249, 0.9);
+    --siena-toast-bg: rgba(255, 255, 255, 0.96);
+
+    --siena-border: rgba(15, 23, 42, 0.10);
+    --siena-border-subtle: rgba(15, 23, 42, 0.07);
+    --siena-border-strong: rgba(15, 23, 42, 0.16);
+    --siena-border-hover: rgba(15, 23, 42, 0.26);
+
+    --siena-text: #0F172A;
+    --siena-text-secondary: #334155;
+    --siena-text-subtle: #475569;
+    --siena-text-muted: #5B657A;
+    --siena-text-placeholder: #7C879B;
+
+    --siena-hover-overlay: rgba(15, 23, 42, 0.05);
+    --siena-hover-overlay-2: rgba(15, 23, 42, 0.08);
+    --siena-switch-off-bg: #CBD5E1;
+    --siena-switch-off-thumb: #FFFFFF;
+
+    --siena-shadow-card: 0 10px 30px rgba(15, 23, 42, 0.07);
+    --siena-shadow-island: 0 12px 32px rgba(15, 23, 42, 0.14);
+    --siena-shadow-modal: 0 24px 64px rgba(15, 23, 42, 0.2);
+    --siena-scrollbar: rgba(15, 23, 42, 0.18);
+    --siena-scrollbar-hover: rgba(15, 23, 42, 0.32);
   }
 
   html,
@@ -13,13 +101,13 @@
     width: 100%;
     margin: 0;
     padding: 0;
-    background-color: #0b0d12;
-    color: #f1f5f9;
+    background-color: var(--siena-bg);
+    color: var(--siena-text);
     overflow: hidden;
   }
 }
 
-/* Subtle custom dark scrollbar matching obsidian UI */
+/* Subtle custom scrollbar matching active theme */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -30,12 +118,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--siena-scrollbar);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background: var(--siena-scrollbar-hover);
 }
 
 html.siena-transparent-overlay,
@@ -59,11 +147,5 @@ html.siena-transparent-overlay #root {
 
 .animate-siena-tile-in {
   animation: sienaTileFlyIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-siena-tile-in {
-    animation: none;
-  }
 }
 

@@ -1,3 +1,5 @@
+import { resolveDesktopFilePath } from './launchTarget';
+
 export interface ExtractedIconPayload {
   kind: 'png' | 'ico';
   width: number;
@@ -835,9 +837,11 @@ function getFileExtension(name: string): 'exe' | 'lnk' | 'url' | 'other' {
 export async function inspectShortcutOrExecutableFile(
   file: File
 ): Promise<InspectedShortcutFile> {
-  const electronPath = (file as File & { path?: string }).path?.trim() || '';
-  const initialLaunchTarget = electronPath || file.name.trim();
-  const ext = getFileExtension(electronPath || file.name);
+  const resolvedFilePath = resolveDesktopFilePath(file);
+  const hasFullPath =
+    resolvedFilePath.length > 0 && resolvedFilePath !== file.name.trim();
+  const initialLaunchTarget = resolvedFilePath || file.name.trim();
+  const ext = getFileExtension(initialLaunchTarget);
 
   if (ext === 'exe') {
     const embeddedIcon = await extractIconFromPeBlob(file);
@@ -859,7 +863,9 @@ export async function inspectShortcutOrExecutableFile(
       const parsed = parseLnkBinary(new Uint8Array(buf));
       if (parsed) {
         const resolvedLaunchTarget =
-          electronPath || parsed.targetPath || initialLaunchTarget;
+          (hasFullPath ? resolvedFilePath : '') ||
+          parsed.targetPath ||
+          initialLaunchTarget;
         const iconLocationHint = parsed.iconLocation || parsed.targetPath || null;
         return {
           originalFileName: file.name,

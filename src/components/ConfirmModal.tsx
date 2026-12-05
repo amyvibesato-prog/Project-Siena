@@ -32,7 +32,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--siena-backdrop)] backdrop-blur-sm p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           onCancel();
@@ -43,35 +43,37 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`w-full max-w-[420px] rounded-2xl bg-[#131720] border shadow-[0_24px_64px_rgba(0,0,0,0.7)] p-6 ${
-          isAccent ? 'border-[#E5A93C]/30' : 'border-white/[0.1]'
+        className={`w-full max-w-[420px] rounded-2xl bg-[var(--siena-surface)] border shadow-[var(--siena-shadow-modal)] p-6 ${
+          isAccent
+            ? 'border-[rgba(var(--siena-accent-rgb),0.3)]'
+            : 'border-[var(--siena-border-strong)]'
         }`}
       >
         <div className="flex items-start gap-3.5">
           <div
             className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
               isAccent
-                ? 'bg-[#E5A93C]/15 border border-[#E5A93C]/30'
+                ? 'bg-[rgba(var(--siena-accent-rgb),0.15)] border border-[rgba(var(--siena-accent-rgb),0.3)]'
                 : 'bg-rose-500/15 border border-rose-500/25'
             }`}
           >
             {isAccent ? (
               <RotateCcw
-                className="w-5 h-5 text-[#E5A93C]"
+                className="w-5 h-5 text-[var(--siena-accent)]"
                 aria-hidden="true"
               />
             ) : (
               <AlertTriangle
-                className="w-5 h-5 text-rose-400"
+                className="w-5 h-5 text-rose-400 light:text-rose-600"
                 aria-hidden="true"
               />
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <h2 id={titleId} className="text-[16px] font-semibold text-slate-100">
+            <h2 id={titleId} className="text-[16px] font-semibold text-[var(--siena-text)]">
               {title}
             </h2>
-            <p className="mt-1.5 text-[13px] text-[#8B94A6] leading-relaxed">
+            <p className="mt-1.5 text-[13px] text-[var(--siena-text-muted)] leading-relaxed">
               {description}
             </p>
           </div>
@@ -81,7 +83,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           <button
             type="button"
             onClick={onCancel}
-            className="px-4 py-2 rounded-lg bg-[#181D27] hover:bg-[#1F2633] border border-white/[0.08] text-[13px] font-medium text-slate-200 transition-colors"
+            className="px-4 py-2 rounded-lg bg-[var(--siena-surface-2)] hover:bg-[var(--siena-surface-2-hover)] border border-[var(--siena-border)] text-[13px] font-medium text-[var(--siena-text-secondary)] transition-colors"
           >
             {cancelLabel}
           </button>
@@ -90,7 +92,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             onClick={onConfirm}
             className={
               isAccent
-                ? 'px-4 py-2 rounded-lg bg-gradient-to-b from-[#EAB34B] to-[#D4932A] hover:from-[#F0BC58] hover:to-[#DC9B32] text-[#141008] text-[13px] font-semibold transition-all'
+                ? 'px-4 py-2 rounded-lg bg-gradient-to-b from-[var(--siena-accent)] to-[var(--siena-accent-dark)] hover:from-[var(--siena-accent-light)] hover:to-[var(--siena-accent)] text-[var(--siena-accent-contrast)] text-[13px] font-semibold transition-all'
                 : 'px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[13px] font-semibold transition-colors'
             }
           >

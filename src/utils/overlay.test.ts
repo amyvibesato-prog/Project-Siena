@@ -7,6 +7,7 @@ import {
   buildOverlayShortcutFromEvent,
   computeCenterSearchTileAdjustment,
   computeDebouncedCenterSearchOffset,
+  computeDirectDockBleed,
   computeDirectDockLayout,
   computeSideReveal,
   computeTileProximityTransform,
@@ -636,3 +637,94 @@ test('computeCenterSearchTileAdjustment scales side tiles beside search without 
   assert.equal(leftDock.opacity, 1);
   assert.equal(leftDock.pointerEventsNone, false);
 });
+
+test('computeDirectDockBleed scales bleed with tileSize, adds center-search clearance, and disables scroll clipping when rows fit', () => {
+  // Single row at 96px fits easily inside 776px height -> needsScroll === false, maxHeightPx === null
+  const singleRowCenterSearch = computeDirectDockBleed({
+    clampedTileSize: 96,
+    tileGapPx: 18,
+    effectiveColumns: 5,
+    itemCount: 5,
+    requestedRows: 0,
+    showLabels: true,
+    showSearch: true,
+    searchPosition: 'center',
+    hasTopCenterSearch: false,
+    hasBottomCenterSearch: false,
+    isSearching: false,
+    availableHeightPx: 776,
+    gridWidthPx: 552,
+    maxOuterWidthPx: 1408,
+  });
+  assert.equal(singleRowCenterSearch.needsScroll, false);
+  assert.equal(singleRowCenterSearch.maxHeightPx, null);
+  assert.equal(singleRowCenterSearch.bleedX, Math.ceil(96 * 0.22) + 20);
+  assert.ok(singleRowCenterSearch.bleedTop >= 72);
+  assert.ok(singleRowCenterSearch.bleedBottom >= 88);
+
+  // Larger tileSize (144px XL) produces larger dynamic bleed than small tileSize (56px S)
+  const smallBleed = computeDirectDockBleed({
+    clampedTileSize: 56,
+    tileGapPx: 14,
+    effectiveColumns: 4,
+    itemCount: 4,
+    requestedRows: 0,
+    showLabels: true,
+    showSearch: false,
+    searchPosition: 'top-center',
+    hasTopCenterSearch: false,
+    hasBottomCenterSearch: false,
+    isSearching: false,
+    availableHeightPx: 776,
+    gridWidthPx: 266,
+    maxOuterWidthPx: 1408,
+  });
+  const xlBleed = computeDirectDockBleed({
+    clampedTileSize: 144,
+    tileGapPx: 22,
+    effectiveColumns: 4,
+    itemCount: 4,
+    requestedRows: 0,
+    showLabels: true,
+    showSearch: false,
+    searchPosition: 'top-center',
+    hasTopCenterSearch: false,
+    hasBottomCenterSearch: false,
+    isSearching: false,
+    availableHeightPx: 776,
+    gridWidthPx: 642,
+    maxOuterWidthPx: 1408,
+  });
+  assert.ok(xlBleed.bleedX > smallBleed.bleedX);
+  assert.ok(xlBleed.bleedTop > smallBleed.bleedTop);
+  assert.ok(xlBleed.bleedBottom > smallBleed.bleedBottom);
+
+  // When explicit rows cap is lower than totalRows -> needsScroll === true and maxHeightPx includes bleedTop + bleedBottom
+  const scrollableExplicitRows = computeDirectDockBleed({
+    clampedTileSize: 96,
+    tileGapPx: 18,
+    effectiveColumns: 4,
+    itemCount: 16,
+    requestedRows: 2,
+    showLabels: true,
+    showSearch: false,
+    searchPosition: 'top-center',
+    hasTopCenterSearch: false,
+    hasBottomCenterSearch: false,
+    isSearching: false,
+    availableHeightPx: 776,
+    gridWidthPx: 438,
+    maxOuterWidthPx: 1408,
+  });
+  assert.equal(scrollableExplicitRows.needsScroll, true);
+  assert.equal(scrollableExplicitRows.totalRows, 4);
+  assert.ok(
+    scrollableExplicitRows.maxHeightPx !== null &&
+      scrollableExplicitRows.maxHeightPx >=
+        2 * scrollableExplicitRows.estimatedRowHeight +
+          18 +
+          scrollableExplicitRows.bleedTop +
+          scrollableExplicitRows.bleedBottom
+  );
+});
+

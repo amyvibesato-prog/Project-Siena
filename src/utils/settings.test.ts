@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { GameProject } from '../types/bridge';
+import { DEFAULT_SAVED_ACCENT_SWATCHES } from './accentTheme';
 import {
   DEFAULT_APP_SETTINGS,
   normalizeAppSettings,
@@ -51,6 +52,16 @@ test('normalizeAppSettings trims valid storage path and preserves backup counts,
       directOverlayShowLabels: false,
       categoryDisplayMode: 'icons',
       categoryIconsShowLabels: false,
+      iconFrameMode: 'obsidian_badge',
+      libraryIconSize: 116,
+      themeMode: 'light',
+      accentColorMode: 'system',
+      customAccentHex: '#3b82f6ff',
+      savedAccentSwatches: [
+        { id: 'sw-1', hex: '#3b82f6', name: '  Мій синій  ' },
+        { id: 'sw-2', hex: '#3B82F6', name: 'Duplicate hex' },
+        { id: 'sw-3', hex: '#22d3ee' },
+      ],
     }),
     {
       defaultStorageRootDir: 'E:\\Vault\\Siena',
@@ -81,6 +92,15 @@ test('normalizeAppSettings trims valid storage path and preserves backup counts,
       directOverlayShowLabels: false,
       categoryDisplayMode: 'icons',
       categoryIconsShowLabels: false,
+      iconFrameMode: 'obsidian_badge',
+      libraryIconSize: 116,
+      themeMode: 'light',
+      accentColorMode: 'system',
+      customAccentHex: '#3B82F6',
+      savedAccentSwatches: [
+        { id: 'sw-1', hex: '#3B82F6', name: 'Мій синій' },
+        { id: 'sw-3', hex: '#22D3EE' },
+      ],
     }
   );
 
@@ -120,6 +140,11 @@ test('normalizeAppSettings trims valid storage path and preserves backup counts,
     directOverlayColumns: 99,
     directOverlayRows: -5,
     directOverlayTileSize: 10,
+    iconFrameMode: 'unknown_style' as never,
+    libraryIconSize: 20,
+    themeMode: 'sepia' as never,
+    accentColorMode: 'invalid' as never,
+    customAccentHex: 'bad-hex',
   });
   assert.equal(sanitizedDirect.directOverlaySourceType, 'category');
   assert.equal(sanitizedDirect.directOverlayPlacement, 'left');
@@ -129,10 +154,40 @@ test('normalizeAppSettings trims valid storage path and preserves backup counts,
   assert.equal(sanitizedDirect.directOverlayColumns, 12);
   assert.equal(sanitizedDirect.directOverlayRows, 0);
   assert.equal(sanitizedDirect.directOverlayTileSize, 56);
+  assert.equal(sanitizedDirect.iconFrameMode, 'ambient_poster');
+  assert.equal(sanitizedDirect.libraryIconSize, 64);
+  assert.equal(sanitizedDirect.themeMode, 'dark');
+  assert.equal(sanitizedDirect.accentColorMode, 'custom');
+  assert.equal(sanitizedDirect.customAccentHex, '#E5A93C');
+
+  assert.equal(
+    normalizeAppSettings({ themeMode: 'system' }).themeMode,
+    'system'
+  );
 
   assert.equal(
     normalizeAppSettings({ directOverlayTileSize: 999 }).directOverlayTileSize,
     144
+  );
+  assert.equal(
+    normalizeAppSettings({ libraryIconSize: 999 }).libraryIconSize,
+    144
+  );
+
+  // Unlimited saved accent swatches & empty swatch list support
+  const manySwatches = Array.from({ length: 18 }, (_, i) => ({
+    id: `custom-${i}`,
+    hex: `#${(0x101010 + i * 0x0a0b0c).toString(16).padStart(6, '0')}`,
+    name: `Колір ${i + 1}`,
+  }));
+  assert.equal(
+    normalizeAppSettings({ savedAccentSwatches: manySwatches })
+      .savedAccentSwatches.length,
+    18
+  );
+  assert.deepEqual(
+    normalizeAppSettings({ savedAccentSwatches: [] }).savedAccentSwatches,
+    []
   );
 
   // Backward compatibility: persisted settings without newer fields default safely
@@ -166,6 +221,15 @@ test('normalizeAppSettings trims valid storage path and preserves backup counts,
   assert.equal(legacyNormalized.directOverlayShowLabels, true);
   assert.equal(legacyNormalized.categoryDisplayMode, 'cards');
   assert.equal(legacyNormalized.categoryIconsShowLabels, true);
+  assert.equal(legacyNormalized.iconFrameMode, 'ambient_poster');
+  assert.equal(legacyNormalized.libraryIconSize, 96);
+  assert.equal(legacyNormalized.themeMode, 'dark');
+  assert.equal(legacyNormalized.accentColorMode, 'custom');
+  assert.equal(legacyNormalized.customAccentHex, '#E5A93C');
+  assert.deepEqual(
+    legacyNormalized.savedAccentSwatches,
+    DEFAULT_SAVED_ACCENT_SWATCHES
+  );
   assert.equal(DEFAULT_APP_SETTINGS.startupView, 'hub');
   assert.equal(DEFAULT_APP_SETTINGS.startupCategoryId, null);
   assert.equal(DEFAULT_APP_SETTINGS.devModeEnabled, false);
@@ -179,6 +243,11 @@ test('normalizeAppSettings trims valid storage path and preserves backup counts,
   assert.equal(DEFAULT_APP_SETTINGS.directOverlayShowLabels, true);
   assert.equal(DEFAULT_APP_SETTINGS.categoryDisplayMode, 'cards');
   assert.equal(DEFAULT_APP_SETTINGS.categoryIconsShowLabels, true);
+  assert.equal(DEFAULT_APP_SETTINGS.iconFrameMode, 'ambient_poster');
+  assert.equal(DEFAULT_APP_SETTINGS.libraryIconSize, 96);
+  assert.equal(DEFAULT_APP_SETTINGS.themeMode, 'dark');
+  assert.equal(DEFAULT_APP_SETTINGS.accentColorMode, 'custom');
+  assert.equal(DEFAULT_APP_SETTINGS.customAccentHex, '#E5A93C');
 });
 
 test('validateSettingsPath rejects empty path and accepts non-empty Windows path', () => {

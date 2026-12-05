@@ -132,3 +132,20 @@ export function splitFilePath(fullPath: string): {
 
   return { dir, fileName };
 }
+
+export function resolveDesktopFilePath(file: File): string {
+  try {
+    const fromBridge =
+      typeof window !== 'undefined'
+        ? window.sienaDesktop?.getPathForFile?.(file)
+        : '';
+    if (fromBridge && fromBridge.trim()) {
+      return fromBridge.trim();
+    }
+  } catch {
+    // Fall back below
+  }
+  const legacyPath = (file as File & { path?: string }).path;
+  return (legacyPath || file.name || '').trim();
+}
+

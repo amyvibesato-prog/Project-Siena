@@ -275,7 +275,7 @@ export const ProfileFormModal: React.FC<ProfileFormModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-[var(--siena-backdrop)] backdrop-blur-sm p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           onClose();
@@ -286,18 +286,18 @@ export const ProfileFormModal: React.FC<ProfileFormModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="w-full max-w-[560px] max-h-[90vh] flex flex-col rounded-2xl bg-[#131720] border border-white/[0.1] shadow-[0_24px_64px_rgba(0,0,0,0.68)] overflow-hidden"
+        className="w-full max-w-[560px] max-h-[90vh] flex flex-col rounded-2xl bg-[var(--siena-surface)] border border-[var(--siena-border-strong)] shadow-[var(--siena-shadow-modal)] overflow-hidden"
       >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 border-b border-[var(--siena-border)] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <FilePlus2
-              className="w-4 h-4 text-[#E5A93C] shrink-0"
+              className="w-4 h-4 text-[var(--siena-accent)] shrink-0"
               aria-hidden="true"
             />
             <h2
               id={titleId}
-              className="text-[17px] font-semibold text-slate-100 truncate"
+              className="text-[17px] font-semibold text-[var(--siena-text)] truncate"
             >
               {mode === 'rename'
                 ? 'Перейменувати профіль'
@@ -309,7 +309,7 @@ export const ProfileFormModal: React.FC<ProfileFormModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Закрити вікно"
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[#8B94A6] hover:text-slate-100 hover:bg-white/[0.07] transition-colors shrink-0"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--siena-text-muted)] hover:text-[var(--siena-text)] hover:bg-[var(--siena-hover-overlay)] transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -324,9 +324,9 @@ export const ProfileFormModal: React.FC<ProfileFormModalProps> = ({
             <div>
               <label
                 htmlFor={nameId}
-                className="block text-[12.5px] font-medium text-slate-300 mb-1.5"
+                className="block text-[12.5px] font-medium text-[var(--siena-text-secondary)] mb-1.5"
               >
-                Назва профілю <span className="text-[#E5A93C]">*</span>
+                Назва профілю <span className="text-[var(--siena-accent-text)]">*</span>
               </label>
               <input
                 ref={nameInputRef}
@@ -338,22 +338,22 @@ export const ProfileFormModal: React.FC<ProfileFormModalProps> = ({
                   if (nameError) setNameError(null);
                 }}
                 placeholder="Наприклад: Co-op з другом або Новий білд"
-                className={`w-full rounded-lg bg-[#0B0D12] border px-3.5 py-2.5 text-[13.5px] text-slate-100 placeholder:text-[#5B6475] focus:outline-none transition-colors ${
+                className={`w-full rounded-lg bg-[var(--siena-surface-inset)] border px-3.5 py-2.5 text-[13.5px] text-[var(--siena-text)] placeholder:text-[var(--siena-text-placeholder)] focus:outline-none transition-colors ${
                   nameError
                     ? 'border-rose-500/70 focus:border-rose-400'
-                    : 'border-white/[0.09] focus:border-[#E5A93C]/70'
+                    : 'border-[var(--siena-border)] focus:border-[rgba(var(--siena-accent-rgb),0.7)]'
                 }`}
               />
               {nameError && (
-                <p className="mt-1.5 text-[12px] text-rose-400">{nameError}</p>
+                <p className="mt-1.5 text-[12px] text-rose-400 light:text-rose-600">{nameError}</p>
               )}
 
               {/* Live Subfolder File Preview */}
-              <div className="mt-2.5 px-3 py-2 rounded-lg bg-[#0B0D12]/70 border border-white/[0.05] text-[11.5px] text-[#8B94A6] flex flex-col gap-0.5">
+              <div className="mt-2.5 px-3 py-2 rounded-lg bg-[var(--siena-surface-inset-soft)] border border-[var(--siena-border-subtle)] text-[11.5px] text-[var(--siena-text-muted)] flex flex-col gap-0.5">
                 <span>Шлях збереження профілю:</span>
                 <code
                   data-testid="profile-path-preview"
-                  className="font-mono text-[#E5A93C]/90 break-all"
+                  className="font-mono text-[var(--siena-accent-text)] break-all"
                 >
                   {filePathPreview}
                 </code>
@@ -364,7 +364,7 @@ export const ProfileFormModal: React.FC<ProfileFormModalProps> = ({
             <div>
               <label
                 htmlFor={noteId}
-                className="block text-[12.5px] font-medium text-slate-300 mb-1.5"
+                className="block text-[12.5px] font-medium text-[var(--siena-text-secondary)] mb-1.5"
               >
                 Нотатка (необов&apos;язково)
               </label>
@@ -375,14 +375,14 @@ export const ProfileFormModal: React.FC<ProfileFormModalProps> = ({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Іритілл, з другом, 65 lvl"
-                className="w-full rounded-lg bg-[#0B0D12] border border-white/[0.09] focus:border-[#E5A93C]/70 px-3.5 py-2 text-[13px] text-slate-100 placeholder:text-[#5B6475] focus:outline-none transition-colors"
+                className="w-full rounded-lg bg-[var(--siena-surface-inset)] border border-[var(--siena-border)] focus:border-[rgba(var(--siena-accent-rgb),0.7)] px-3.5 py-2 text-[13px] text-[var(--siena-text)] placeholder:text-[var(--siena-text-placeholder)] focus:outline-none transition-colors"
               />
             </div>
 
             {/* Source Mode Cards (create mode only) */}
             {mode === 'create' && (
               <div>
-                <span className="block text-[12.5px] font-medium text-slate-300 mb-2">
+                <span className="block text-[12.5px] font-medium text-[var(--siena-text-secondary)] mb-2">
                   {isFolderMode ? 'Джерело папки збережень' : 'Джерело файлу'}
                 </span>
 
@@ -401,10 +401,10 @@ export const ProfileFormModal: React.FC<ProfileFormModalProps> = ({
                         key={option.id}
                         className={`rounded-xl border transition-all ${
                           option.disabled
-                            ? 'bg-[#0F131B]/60 border-white/[0.05] opacity-55'
+                            ? 'bg-[var(--siena-surface-footer)] border-[var(--siena-border-subtle)] opacity-55'
                             : isSelected
-                              ? 'bg-[#E5A93C]/[0.09] border-[#E5A93C] shadow-[0_0_16px_rgba(229,169,60,0.1)]'
-                              : 'bg-[#181D27] border-white/[0.07] hover:border-white/[0.16]'
+                              ? 'bg-[rgba(var(--siena-accent-rgb),0.09)] border-[var(--siena-accent)] shadow-[0_0_16px_rgba(var(--siena-accent-rgb),0.1)]'
+                              : 'bg-[var(--siena-surface-2)] border-[var(--siena-border-subtle)] hover:border-[var(--siena-border-hover)]'
                         }`}
                       >
                         <button
@@ -416,22 +416,22 @@ export const ProfileFormModal: React.FC<ProfileFormModalProps> = ({
                             setSourceMode(option.id);
                             setSourceError(null);
                           }}
-                          className="w-full text-left px-4 py-3 flex items-start gap-3 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] rounded-xl"
+                          className="w-full text-left px-4 py-3 flex items-start gap-3 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)] rounded-xl"
                         >
                           <div
                             className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
                               isSelected
-                                ? 'bg-[#E5A93C]/20 text-[#E5A93C]'
-                                : 'bg-[#0B0D12] text-[#8B94A6]'
+                                ? 'bg-[rgba(var(--siena-accent-rgb),0.2)] text-[var(--siena-accent)]'
+                                : 'bg-[var(--siena-surface-inset)] text-[var(--siena-text-muted)]'
                             }`}
                           >
                             <Icon className="w-4 h-4" aria-hidden={true} />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <span className="block text-[13.5px] font-semibold text-slate-100 leading-snug">
+                            <span className="block text-[13.5px] font-semibold text-[var(--siena-text)] leading-snug">
                               {option.title}
                             </span>
-                            <span className="mt-0.5 block text-[12px] text-[#8B94A6] leading-snug break-all">
+                            <span className="mt-0.5 block text-[12px] text-[var(--siena-text-muted)] leading-snug break-all">
                               {option.description}
                             </span>
                           </div>
@@ -453,10 +453,10 @@ export const ProfileFormModal: React.FC<ProfileFormModalProps> = ({
                               type="button"
                               onClick={() => fileInputRef.current?.click()}
                               disabled={isHashing}
-                              className="px-3.5 py-1.5 rounded-lg bg-[#0B0D12] hover:bg-[#131720] border border-white/[0.1] text-[12px] font-medium text-slate-200 inline-flex items-center gap-2 transition-colors"
+                              className="px-3.5 py-1.5 rounded-lg bg-[var(--siena-surface-inset)] hover:bg-[var(--siena-surface-2-hover)] border border-[var(--siena-border-strong)] text-[12px] font-medium text-[var(--siena-text-secondary)] inline-flex items-center gap-2 transition-colors"
                             >
                               <Upload
-                                className="w-3.5 h-3.5 text-[#E5A93C]"
+                                className="w-3.5 h-3.5 text-[var(--siena-accent)]"
                                 aria-hidden="true"
                               />
                               <span>
@@ -479,25 +479,25 @@ export const ProfileFormModal: React.FC<ProfileFormModalProps> = ({
                 </div>
 
                 {sourceError && (
-                  <p className="mt-2 text-[12px] text-rose-400">{sourceError}</p>
+                  <p className="mt-2 text-[12px] text-rose-400 light:text-rose-600">{sourceError}</p>
                 )}
               </div>
             )}
           </div>
 
           {/* Footer */}
-          <div className="px-6 py-4 border-t border-white/[0.08] bg-[#0F131B] flex items-center justify-end gap-2.5 shrink-0">
+          <div className="px-6 py-4 border-t border-[var(--siena-border)] bg-[var(--siena-surface-footer)] flex items-center justify-end gap-2.5 shrink-0">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg bg-[#181D27] hover:bg-[#1F2633] border border-white/[0.08] text-[13px] font-medium text-slate-200 transition-colors"
+              className="px-4 py-2 rounded-lg bg-[var(--siena-surface-2)] hover:bg-[var(--siena-surface-2-hover)] border border-[var(--siena-border)] text-[13px] font-medium text-[var(--siena-text-secondary)] transition-colors"
             >
               Скасувати
             </button>
             <button
               type="submit"
               disabled={isSubmitting || isHashing}
-              className="px-5 py-2 rounded-lg bg-gradient-to-b from-[#EAB34B] to-[#D4932A] hover:from-[#F0BC58] hover:to-[#DC9B32] disabled:opacity-60 text-[#141008] text-[13px] font-semibold transition-all"
+              className="px-5 py-2 rounded-lg bg-gradient-to-b from-[var(--siena-accent)] to-[var(--siena-accent-dark)] hover:from-[var(--siena-accent-light)] hover:to-[var(--siena-accent)] disabled:opacity-60 text-[var(--siena-accent-contrast)] text-[13px] font-semibold transition-all"
             >
               {mode === 'rename' ? 'Зберегти' : 'Створити профіль'}
             </button>

@@ -6,17 +6,19 @@ import type {
   DirectOverlaySearchPosition,
   DirectOverlaySourceType,
   GameProject,
+  IconFrameMode,
   LibrarySortOrder,
 } from '../types/bridge';
+import { getAppIconFramePresentation } from '../utils/appIcons';
 import {
   DIRECT_DOCK_EDGE_MARGIN_BOTTOM,
   DIRECT_DOCK_EDGE_MARGIN_TOP,
   DIRECT_DOCK_EDGE_MARGIN_X,
-  DIRECT_DOCK_SCROLL_PADDING,
   type Point2D,
   type RowBoundsLike,
   computeCenterSearchTileAdjustment,
   computeDebouncedCenterSearchOffset,
+  computeDirectDockBleed,
   computeDirectDockLayout,
   computeTileProximityTransform,
   resolveDirectDockItems,
@@ -36,6 +38,7 @@ interface DirectDockOverlayViewProps {
   rows?: number;
   tileSize?: number;
   showLabels?: boolean;
+  iconFrameMode?: IconFrameMode;
   sortOrder?: LibrarySortOrder;
   isStandaloneOverlay?: boolean;
   onLaunchItem: (item: GameProject) => void;
@@ -86,6 +89,7 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
   rows = 0,
   tileSize = 96,
   showLabels = true,
+  iconFrameMode = 'ambient_poster',
   sortOrder = 'recent',
   isStandaloneOverlay = false,
   onLaunchItem,
@@ -178,13 +182,9 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
   }, []);
 
   const stepPhysics = useCallback(() => {
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
-    const cursor = prefersReducedMotion ? null : pointerRef.current;
-    const tileAlpha = prefersReducedMotion ? 1 : LERP_FACTOR;
-    const nudgeAlpha = prefersReducedMotion ? 1 : SEARCH_NUDGE_LERP_FACTOR;
+    const cursor = pointerRef.current;
+    const tileAlpha = LERP_FACTOR;
+    const nudgeAlpha = SEARCH_NUDGE_LERP_FACTOR;
 
     let needsAnotherFrame = false;
 
@@ -198,8 +198,7 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
         targetOffsetY,
         nudgeAlpha
       );
-      const searchSettled =
-        nudgeAlpha === 1 || Math.abs(nextOffsetY - targetOffsetY) < 0.05;
+      const searchSettled = Math.abs(nextOffsetY - targetOffsetY) < 0.05;
       const finalOffsetY = searchSettled ? targetOffsetY : nextOffsetY;
       searchOffsetCurrentRef.current = finalOffsetY;
 
@@ -295,14 +294,13 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
       const nextTy = lerp(prev.translateY, targetTy, tileAlpha);
 
       const settled =
-        tileAlpha === 1 ||
-        (Math.abs(nextScale - targetScale) < EPSILON &&
-          Math.abs(nextRotateX - targetRotateX) < 0.05 &&
-          Math.abs(nextRotateY - targetRotateY) < 0.05 &&
-          Math.abs(nextTx - targetTx) < 0.05 &&
-          Math.abs(nextTy - targetTy) < 0.05 &&
-          Math.abs(nextOriginX - targetOriginX) < 0.2 &&
-          Math.abs(nextOriginY - targetOriginY) < 0.2);
+        Math.abs(nextScale - targetScale) < EPSILON &&
+        Math.abs(nextRotateX - targetRotateX) < 0.05 &&
+        Math.abs(nextRotateY - targetRotateY) < 0.05 &&
+        Math.abs(nextTx - targetTx) < 0.05 &&
+        Math.abs(nextTy - targetTy) < 0.05 &&
+        Math.abs(nextOriginX - targetOriginX) < 0.2 &&
+        Math.abs(nextOriginY - targetOriginY) < 0.2;
 
       const finalOriginX = settled ? targetOriginX : nextOriginX;
       const finalOriginY = settled ? targetOriginY : nextOriginY;
@@ -347,12 +345,12 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
       if (boxEl) {
         if (proximityTarget.mode === 'hover') {
           boxEl.style.boxShadow =
-            '0 18px 40px rgba(0, 0, 0, 0.72), 0 0 0 2px rgba(229, 169, 60, 0.92), 0 0 26px rgba(229, 169, 60, 0.35)';
+            '0 18px 40px rgba(0, 0, 0, 0.72), 0 0 0 2px rgba(var(--siena-accent-rgb), 0.92), 0 0 26px rgba(var(--siena-accent-rgb), 0.35)';
         } else if (proximityTarget.mode === 'proximity') {
           const glowAlpha = (0.18 + proximityTarget.proximity * 0.45).toFixed(
             2
           );
-          boxEl.style.boxShadow = `0 16px 36px rgba(0, 0, 0, 0.68), 0 0 0 1.5px rgba(229, 169, 60, ${glowAlpha})`;
+          boxEl.style.boxShadow = `0 16px 36px rgba(0, 0, 0, 0.68), 0 0 0 1.5px rgba(var(--siena-accent-rgb), ${glowAlpha})`;
         } else {
           boxEl.style.boxShadow = '';
         }
@@ -559,6 +557,10 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
   const tileLabelFontPx =
     clampedTileSize < 72 ? 11 : clampedTileSize > 116 ? 13 : 12;
   const fallbackIconPx = Math.max(20, Math.round(clampedTileSize * 0.3));
+  const obsidianFallbackIconPx = Math.max(
+    26,
+    Math.round(clampedTileSize * 0.44)
+  );
 
   const hasTopCenterSearch = showSearch && searchPosition === 'top-center';
   const hasBottomCenterSearch = showSearch && searchPosition === 'bottom-center';
@@ -591,26 +593,71 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
     }
   };
 
-  // Fixed horizontal bounds so tiles never overflow horizontally or trigger horizontal scrollbars
-  const dockFrameStyle = useMemo<React.CSSProperties>(() => {
-    const topBound = hasTopCenterSearch ? 12 : DIRECT_DOCK_EDGE_MARGIN_TOP;
-    const bottomBound = hasBottomCenterSearch
-      ? 12
-      : DIRECT_DOCK_EDGE_MARGIN_BOTTOM;
+  const topBound = hasTopCenterSearch ? 12 : DIRECT_DOCK_EDGE_MARGIN_TOP;
+  const bottomBound = hasBottomCenterSearch ? 12 : DIRECT_DOCK_EDGE_MARGIN_BOTTOM;
+  const isSideDockWithCenterSearch =
+    !isSearching &&
+    showSearch &&
+    searchPosition === 'center' &&
+    viewportSize.width >= 960 &&
+    (placement === 'left' || placement === 'right');
+  const outerFrameInsetX = Math.min(DIRECT_DOCK_EDGE_MARGIN_X, 16);
+  const availableFrameHeight = Math.max(
+    120,
+    viewportSize.height - topBound - bottomBound
+  );
+  const maxOuterFrameWidth = isSideDockWithCenterSearch
+    ? Math.max(clampedTileSize + 44, Math.floor(viewportSize.width / 2) - 252 - outerFrameInsetX)
+    : Math.max(clampedTileSize + 44, viewportSize.width - outerFrameInsetX * 2);
 
+  const bleed = useMemo(
+    () =>
+      computeDirectDockBleed({
+        clampedTileSize,
+        tileGapPx,
+        effectiveColumns: layout.effectiveColumns,
+        itemCount: displayedItems.length,
+        requestedRows: rows,
+        showLabels,
+        showSearch,
+        searchPosition,
+        hasTopCenterSearch,
+        hasBottomCenterSearch,
+        isSearching,
+        availableHeightPx: availableFrameHeight,
+        gridWidthPx: layout.gridWidthPx,
+        maxOuterWidthPx: maxOuterFrameWidth,
+      }),
+    [
+      clampedTileSize,
+      tileGapPx,
+      layout.effectiveColumns,
+      displayedItems.length,
+      rows,
+      showLabels,
+      showSearch,
+      searchPosition,
+      hasTopCenterSearch,
+      hasBottomCenterSearch,
+      isSearching,
+      availableFrameHeight,
+      layout.gridWidthPx,
+      maxOuterFrameWidth,
+    ]
+  );
+
+  // Fixed horizontal bounds so tiles never overflow horizontally or trigger horizontal scrollbars,
+  // while leaving generous bleed inset for 1.16x hover scale, 3D tilt, and ambient glow rings.
+  const dockFrameStyle = useMemo<React.CSSProperties>(() => {
     const base: React.CSSProperties = {
       position: 'fixed',
-      left: `${DIRECT_DOCK_EDGE_MARGIN_X}px`,
-      right: `${DIRECT_DOCK_EDGE_MARGIN_X}px`,
+      left: `${outerFrameInsetX}px`,
+      right: `${outerFrameInsetX}px`,
       top: `${topBound}px`,
       bottom: `${bottomBound}px`,
     };
 
-    if (isSearching) {
-      return base;
-    }
-
-    if (showSearch && searchPosition === 'center' && viewportSize.width >= 960) {
+    if (isSideDockWithCenterSearch) {
       if (placement === 'left') {
         return {
           ...base,
@@ -627,13 +674,11 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
 
     return base;
   }, [
-    hasTopCenterSearch,
-    hasBottomCenterSearch,
-    isSearching,
-    showSearch,
-    searchPosition,
+    outerFrameInsetX,
+    topBound,
+    bottomBound,
+    isSideDockWithCenterSearch,
     placement,
-    viewportSize.width,
   ]);
 
   const dockFrameAlignClasses = useMemo(() => {
@@ -673,38 +718,12 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
     };
   }, [layout.effectiveColumns, layout.gridWidthPx, clampedTileSize, tileGapPx]);
 
-  const scrollContainerMaxHeight = useMemo<string>(() => {
-    if (!isSearching && rows > 0) {
-      const estimatedRowHeight = showLabels
-        ? clampedTileSize + 28
-        : clampedTileSize + 4;
-      const topClear = hasTopCenterSearch ? 80 : DIRECT_DOCK_SCROLL_PADDING;
-      const bottomClear = hasBottomCenterSearch
-        ? 96
-        : DIRECT_DOCK_SCROLL_PADDING;
-      const explicitRowsHeight =
-        rows * estimatedRowHeight +
-        Math.max(0, rows - 1) * tileGapPx +
-        topClear +
-        bottomClear;
-      return `min(100%, ${explicitRowsHeight}px)`;
+  const scrollContainerMaxHeight = useMemo<string | undefined>(() => {
+    if (!bleed.needsScroll || bleed.maxHeightPx === null) {
+      return undefined;
     }
-    return '100%';
-  }, [
-    isSearching,
-    rows,
-    clampedTileSize,
-    tileGapPx,
-    showLabels,
-    hasTopCenterSearch,
-    hasBottomCenterSearch,
-  ]);
-
-  const scrollPaddingClasses = [
-    'px-[22px]',
-    hasTopCenterSearch ? 'pt-20' : 'pt-[22px]',
-    hasBottomCenterSearch ? 'pb-24' : 'pb-[22px]',
-  ].join(' ');
+    return `min(100%, ${bleed.maxHeightPx}px)`;
+  }, [bleed.needsScroll, bleed.maxHeightPx]);
 
   const fixedSearchPositionClasses = useMemo(() => {
     switch (searchPosition) {
@@ -718,78 +737,102 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
     }
   }, [searchPosition]);
 
-  const renderTile = (item: GameProject, index: number) => (
-    <div
-      key={item.id}
-      ref={(el) => registerSlotRef(item.id, el)}
-      data-testid={`direct-overlay-slot-${item.id}`}
-      style={{ width: `${clampedTileSize}px` }}
-      className="relative pointer-events-auto shrink-0"
-    >
-      <button
-        ref={(el) => registerVisualRef(item.id, el)}
-        type="button"
-        data-testid={`direct-overlay-tile-${item.id}`}
-        data-proximity-mode="idle"
-        aria-label={item.name}
-        title={showLabels ? undefined : item.name}
-        onClick={() => {
-          onLaunchItem(item);
-          onClose();
-        }}
-        style={{ willChange: 'transform', width: `${clampedTileSize}px` }}
-        className="group focus-visible:outline-none block"
+  const renderTile = (item: GameProject, index: number) => {
+    const iconFrame = getAppIconFramePresentation(item, iconFrameMode);
+    const tileFallbackIconPx = iconFrame.isObsidianBadge
+      ? obsidianFallbackIconPx
+      : fallbackIconPx;
+    const tileBoxRadiusClass = iconFrame.isObsidianBadge
+      ? 'rounded-[21.5%]'
+      : tileRadiusClass;
+
+    return (
+      <div
+        key={item.id}
+        ref={(el) => registerSlotRef(item.id, el)}
+        data-testid={`direct-overlay-slot-${item.id}`}
+        style={{ width: `${clampedTileSize}px` }}
+        className="relative pointer-events-auto shrink-0"
       >
-        <div
-          style={{
-            animationDelay: `${Math.min(index, 14) * 24}ms`,
+        <button
+          ref={(el) => registerVisualRef(item.id, el)}
+          type="button"
+          data-testid={`direct-overlay-tile-${item.id}`}
+          data-proximity-mode="idle"
+          aria-label={item.name}
+          title={showLabels ? undefined : item.name}
+          onClick={() => {
+            onLaunchItem(item);
+            onClose();
           }}
-          className="animate-siena-tile-in flex flex-col items-center gap-1.5 w-full"
+          style={{ willChange: 'transform', width: `${clampedTileSize}px` }}
+          className="group focus-visible:outline-none block"
         >
           <div
-            ref={(el) => registerBoxRef(item.id, el)}
             style={{
-              width: `${clampedTileSize}px`,
-              height: `${clampedTileSize}px`,
+              animationDelay: `${Math.min(index, 14) * 24}ms`,
             }}
-            className={`relative ${tileRadiusClass} overflow-hidden bg-[#131720]/90 shadow-[0_14px_34px_rgba(0,0,0,0.65)] ring-1 transition-shadow duration-150 group-focus-visible:ring-2 group-focus-visible:ring-[#E5A93C] ${
-              item.isMissing ? 'ring-rose-500/65' : 'ring-white/15'
-            }`}
+            className="animate-siena-tile-in flex flex-col items-center gap-1.5 w-full"
           >
-            {item.coverDataUrl ? (
-              <img
-                src={item.coverDataUrl}
-                alt={item.name}
-                referrerPolicy="no-referrer"
-                draggable={false}
-                className={`w-full h-full object-cover ${
-                  item.isMissing ? 'opacity-50 grayscale-[40%]' : ''
-                }`}
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#1C2333] to-[#0E121B]">
-                {item.itemType === 'app' ? (
-                  <AppWindow
-                    style={{
-                      width: `${fallbackIconPx}px`,
-                      height: `${fallbackIconPx}px`,
-                    }}
-                    className="text-[#E5A93C]/85"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <Gamepad2
-                    style={{
-                      width: `${fallbackIconPx}px`,
-                      height: `${fallbackIconPx}px`,
-                    }}
-                    className="text-[#E5A93C]/85"
-                    aria-hidden="true"
-                  />
-                )}
-              </div>
-            )}
-          </div>
+            <div
+              ref={(el) => registerBoxRef(item.id, el)}
+              data-icon-frame={
+                iconFrame.useZoomCrop ? 'obsidian_badge' : 'ambient_poster'
+              }
+              style={{
+                width: `${clampedTileSize}px`,
+                height: `${clampedTileSize}px`,
+              }}
+              className={`relative ${tileBoxRadiusClass} overflow-hidden shadow-[0_14px_34px_rgba(0,0,0,0.65)] ring-1 transition-shadow duration-150 group-focus-visible:ring-2 group-focus-visible:ring-[var(--siena-accent)] ${
+                iconFrame.isObsidianBadge ? 'bg-[#121723]' : 'bg-[#131720]/90'
+              } ${
+                item.isMissing
+                  ? 'ring-rose-500/65'
+                  : iconFrame.isObsidianBadge
+                    ? 'ring-white/[0.14]'
+                    : 'ring-white/15'
+              }`}
+            >
+              {item.coverDataUrl ? (
+                <img
+                  src={item.coverDataUrl}
+                  alt={item.name}
+                  referrerPolicy="no-referrer"
+                  draggable={false}
+                  className={`w-full h-full object-cover object-center ${
+                    iconFrame.useZoomCrop ? 'scale-[1.84] origin-center' : ''
+                  } ${item.isMissing ? 'opacity-50 grayscale-[40%]' : ''}`}
+                />
+              ) : (
+                <div
+                  className={`w-full h-full flex items-center justify-center ${
+                    iconFrame.isObsidianBadge
+                      ? 'bg-[#121723]'
+                      : 'bg-gradient-to-br from-[#1C2333] to-[#0E121B]'
+                  }`}
+                >
+                  {item.itemType === 'app' ? (
+                    <AppWindow
+                      style={{
+                        width: `${tileFallbackIconPx}px`,
+                        height: `${tileFallbackIconPx}px`,
+                      }}
+                      className="text-[rgba(var(--siena-accent-rgb),0.85)]"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Gamepad2
+                      style={{
+                        width: `${tileFallbackIconPx}px`,
+                        height: `${tileFallbackIconPx}px`,
+                      }}
+                      className="text-[rgba(var(--siena-accent-rgb),0.85)]"
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
+              )}
+            </div>
           {showLabels && (
             <span
               data-testid={`direct-overlay-label-${item.id}`}
@@ -797,7 +840,7 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
                 maxWidth: `${clampedTileSize}px`,
                 fontSize: `${tileLabelFontPx}px`,
               }}
-              className="w-full text-center truncate font-medium text-white/95 drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)] group-hover:text-[#F3C264] transition-colors"
+              className="w-full text-center truncate font-medium text-white/95 drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)] group-hover:text-[var(--siena-accent-light)] transition-colors"
             >
               {item.name}
             </span>
@@ -805,7 +848,8 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
         </div>
       </button>
     </div>
-  );
+    );
+  };
 
   return (
     <div
@@ -814,6 +858,7 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
       aria-label="Швидка панель ярликів"
       data-testid="direct-overlay-root"
       data-placement={placement}
+      onPointerEnter={handlePointerMove}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       onClick={handleBackdropClick}
@@ -829,7 +874,7 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
         data-testid="direct-overlay-close-btn"
         aria-label="Закрити швидку панель"
         onClick={onClose}
-        className={`${closeBtnPositionClass} w-10 h-10 rounded-full bg-[#131720]/85 border border-white/15 hover:border-[#E5A93C]/70 text-white/80 hover:text-white shadow-xl flex items-center justify-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5A93C]`}
+        className={`${closeBtnPositionClass} w-10 h-10 rounded-full bg-[#131720]/85 border border-white/15 hover:border-[rgba(var(--siena-accent-rgb),0.7)] text-white/80 hover:text-white shadow-xl flex items-center justify-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--siena-accent)]`}
       >
         <X className="w-4 h-4" aria-hidden="true" />
       </button>
@@ -838,7 +883,7 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
       {layout.exceedsWidth && (
         <div
           data-testid="direct-overlay-width-notice"
-          className={`pointer-events-none fixed left-6 z-40 max-w-[calc(100vw-8rem)] inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#18140C]/90 border border-[#E5A93C]/45 text-[11.5px] text-[#F3C264] shadow-lg ${
+          className={`pointer-events-none fixed left-6 z-40 max-w-[calc(100vw-8rem)] inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#131720]/95 border border-[rgba(var(--siena-accent-rgb),0.45)] text-[11.5px] text-[var(--siena-accent-light)] shadow-lg ${
             hasTopCenterSearch ? 'bottom-3' : 'top-5'
           }`}
         >
@@ -861,9 +906,9 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
           style={{ willChange: searchPosition === 'center' ? 'transform' : undefined }}
           className={`pointer-events-auto ${fixedSearchPositionClasses}`}
         >
-          <div className="relative flex items-center rounded-2xl bg-[#10141C]/92 backdrop-blur-md border border-white/15 focus-within:border-[#E5A93C]/80 shadow-[0_16px_42px_rgba(0,0,0,0.68)] transition-colors">
+          <div className="relative flex items-center rounded-2xl bg-[#10141C]/92 backdrop-blur-md border border-white/15 focus-within:border-[rgba(var(--siena-accent-rgb),0.8)] shadow-[0_16px_42px_rgba(0,0,0,0.68)] transition-colors">
             <Search
-              className="w-4 h-4 text-[#E5A93C] shrink-0 ml-3.5"
+              className="w-4 h-4 text-[var(--siena-accent)] shrink-0 ml-3.5"
               aria-hidden="true"
             />
             <input
@@ -933,13 +978,22 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
         ) : (
           <div
             data-testid="direct-overlay-scroll"
+            data-needs-scroll={bleed.needsScroll ? 'true' : 'false'}
             onScroll={handleDockScroll}
             onClick={handleBackdropClick}
             style={{
               maxHeight: scrollContainerMaxHeight,
               maxWidth: '100%',
+              paddingTop: `${bleed.bleedTop}px`,
+              paddingBottom: `${bleed.bleedBottom}px`,
+              paddingLeft: `${bleed.bleedX}px`,
+              paddingRight: `${bleed.bleedX}px`,
             }}
-            className={`pointer-events-auto overflow-y-auto overflow-x-hidden flex flex-col items-center gap-3 ${scrollPaddingClasses}`}
+            className={`pointer-events-auto flex flex-col items-center gap-3 ${
+              bleed.needsScroll
+                ? 'overflow-y-auto overflow-x-hidden'
+                : 'overflow-visible'
+            }`}
           >
             <div
               ref={gridRef}

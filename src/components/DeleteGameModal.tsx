@@ -75,7 +75,7 @@ export const DeleteGameModal: React.FC<DeleteGameModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--siena-backdrop)] backdrop-blur-sm p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !isDeleting) {
           onCancel();
@@ -87,17 +87,17 @@ export const DeleteGameModal: React.FC<DeleteGameModalProps> = ({
         aria-modal="true"
         aria-labelledby={titleId}
         data-testid="delete-game-modal"
-        className="w-full max-w-[520px] rounded-2xl bg-[#131720] border border-white/[0.1] shadow-[0_24px_64px_rgba(0,0,0,0.72)] overflow-hidden"
+        className="w-full max-w-[520px] rounded-2xl bg-[var(--siena-surface)] border border-[var(--siena-border-strong)] shadow-[var(--siena-shadow-modal)] overflow-hidden"
       >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between gap-3">
+        <div className="px-6 py-4 border-b border-[var(--siena-border)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300 light:text-rose-700 flex items-center justify-center shrink-0">
               <Trash2 className="w-4 h-4" aria-hidden="true" />
             </div>
             <h2
               id={titleId}
-              className="text-[16.5px] font-semibold text-slate-100 truncate"
+              className="text-[16.5px] font-semibold text-[var(--siena-text)] truncate"
             >
               {isApp
                 ? `Видалити програму «${game.name}»?`
@@ -110,7 +110,7 @@ export const DeleteGameModal: React.FC<DeleteGameModalProps> = ({
             disabled={isDeleting}
             onClick={onCancel}
             aria-label="Закрити вікно"
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[#8B94A6] hover:text-slate-100 hover:bg-white/[0.07] transition-colors shrink-0"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--siena-text-muted)] hover:text-[var(--siena-text)] hover:bg-[var(--siena-hover-overlay)] transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -119,12 +119,12 @@ export const DeleteGameModal: React.FC<DeleteGameModalProps> = ({
         {/* Body */}
         <div className="p-6">
           {isApp ? (
-            <p className="text-[13.5px] text-[#9AA3B5] leading-relaxed">
+            <p className="text-[13.5px] text-[var(--siena-text-subtle)] leading-relaxed">
               Картку програми «{game.name}» буде видалено з бібліотеки Project Siena. Встановлена програма та її файли на диску залишаться недоторканими.
             </p>
           ) : (
             <>
-              <p className="text-[13px] text-[#8B94A6] leading-relaxed mb-4">
+              <p className="text-[13px] text-[var(--siena-text-muted)] leading-relaxed mb-4">
                 Оберіть, як видалити проєкт. Оригінальні файли встановленої гри ніколи не видаляються.
               </p>
 
@@ -150,17 +150,17 @@ export const DeleteGameModal: React.FC<DeleteGameModalProps> = ({
                         isSelected
                           ? isDanger
                             ? 'bg-rose-500/[0.1] border-rose-500/75 shadow-[0_0_16px_rgba(244,63,94,0.14)] focus-visible:ring-rose-400'
-                            : 'bg-[#E5A93C]/[0.09] border-[#E5A93C] shadow-[0_0_16px_rgba(229,169,60,0.12)] focus-visible:ring-[#E5A93C]'
-                          : 'bg-[#181D27] border-white/[0.07] hover:border-white/[0.16] focus-visible:ring-[#E5A93C]'
+                            : 'bg-[rgba(var(--siena-accent-rgb),0.09)] border-[var(--siena-accent)] shadow-[0_0_16px_rgba(var(--siena-accent-rgb),0.12)] focus-visible:ring-[var(--siena-accent)]'
+                          : 'bg-[var(--siena-surface-2)] border-[var(--siena-border-subtle)] hover:border-[var(--siena-border-hover)] focus-visible:ring-[var(--siena-accent)]'
                       }`}
                     >
                       <div
                         className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
                           isSelected
                             ? isDanger
-                              ? 'bg-rose-500/20 text-rose-300'
-                              : 'bg-[#E5A93C]/20 text-[#E5A93C]'
-                            : 'bg-[#0B0D12] text-[#8B94A6]'
+                              ? 'bg-rose-500/20 text-rose-300 light:text-rose-700'
+                              : 'bg-[rgba(var(--siena-accent-rgb),0.2)] text-[var(--siena-accent)]'
+                            : 'bg-[var(--siena-surface-inset)] text-[var(--siena-text-muted)]'
                         }`}
                       >
                         <Icon className="w-4 h-4" aria-hidden={true} />
@@ -168,7 +168,7 @@ export const DeleteGameModal: React.FC<DeleteGameModalProps> = ({
 
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="block text-[13.5px] font-semibold text-slate-100 leading-snug">
+                          <span className="block text-[13.5px] font-semibold text-[var(--siena-text)] leading-snug">
                             {option.title}
                           </span>
                           <span
@@ -177,20 +177,20 @@ export const DeleteGameModal: React.FC<DeleteGameModalProps> = ({
                               isSelected
                                 ? isDanger
                                   ? 'border-rose-400 bg-rose-500/20'
-                                  : 'border-[#E5A93C] bg-[#E5A93C]/20'
-                                : 'border-white/20 bg-transparent'
+                                  : 'border-[var(--siena-accent)] bg-[rgba(var(--siena-accent-rgb),0.2)]'
+                                : 'border-[var(--siena-border-strong)] bg-transparent'
                             }`}
                           >
                             {isSelected && (
                               <span
                                 className={`w-2 h-2 rounded-full ${
-                                  isDanger ? 'bg-rose-400' : 'bg-[#E5A93C]'
+                                  isDanger ? 'bg-rose-400' : 'bg-[var(--siena-accent)]'
                                 }`}
                               />
                             )}
                           </span>
                         </div>
-                        <span className="mt-1 block text-[12px] text-[#8B94A6] leading-relaxed">
+                        <span className="mt-1 block text-[12px] text-[var(--siena-text-muted)] leading-relaxed">
                           {option.description}
                         </span>
                       </div>
@@ -203,12 +203,12 @@ export const DeleteGameModal: React.FC<DeleteGameModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-white/[0.08] bg-[#0F131B] flex items-center justify-end gap-2.5">
+        <div className="px-6 py-4 border-t border-[var(--siena-border)] bg-[var(--siena-surface-footer)] flex items-center justify-end gap-2.5">
           <button
             type="button"
             disabled={isDeleting}
             onClick={onCancel}
-            className="px-4 py-2 rounded-lg bg-[#181D27] hover:bg-[#1F2633] border border-white/[0.08] text-[13px] font-medium text-slate-200 transition-colors"
+            className="px-4 py-2 rounded-lg bg-[var(--siena-surface-2)] hover:bg-[var(--siena-surface-2-hover)] border border-[var(--siena-border)] text-[13px] font-medium text-[var(--siena-text-secondary)] transition-colors"
           >
             Скасувати
           </button>
@@ -220,7 +220,7 @@ export const DeleteGameModal: React.FC<DeleteGameModalProps> = ({
             className={`px-4.5 py-2 rounded-lg text-[13px] font-semibold transition-colors disabled:opacity-60 ${
               scope === 'all_data'
                 ? 'bg-rose-600 hover:bg-rose-500 text-white'
-                : 'bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/45 text-rose-200'
+                : 'bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/45 text-rose-200 light:bg-rose-500/15 light:hover:bg-rose-500/25 light:text-rose-700'
             }`}
           >
             {isDeleting

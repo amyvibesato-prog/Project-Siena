@@ -174,7 +174,7 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--siena-backdrop)] backdrop-blur-sm p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -182,21 +182,21 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[640px] max-h-[90vh] flex flex-col rounded-2xl bg-[#131720] border border-white/[0.1] shadow-[0_24px_64px_rgba(0,0,0,0.65)] overflow-hidden"
+        className="w-full max-w-[640px] max-h-[90vh] flex flex-col rounded-2xl bg-[var(--siena-surface)] border border-[var(--siena-border-strong)] shadow-[var(--siena-shadow-modal)] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between gap-4 shrink-0">
+        <div className="px-6 py-4 border-b border-[var(--siena-border)] flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-[#E5A93C]/[0.12] border border-[#E5A93C]/30 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-[rgba(var(--siena-accent-rgb),0.12)] border border-[rgba(var(--siena-accent-rgb),0.3)] flex items-center justify-center shrink-0">
               <FolderKanban
-                className="w-4 h-4 text-[#E5A93C]"
+                className="w-4 h-4 text-[var(--siena-accent)]"
                 aria-hidden="true"
               />
             </div>
             <h2
               id={titleId}
-              className="text-[17px] font-semibold text-slate-100 truncate"
+              className="text-[17px] font-semibold text-[var(--siena-text)] truncate"
             >
               {mode === 'edit' ? 'Редагувати категорію' : 'Нова категорія'}
             </h2>
@@ -206,7 +206,7 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Закрити вікно"
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[#8B94A6] hover:text-slate-100 hover:bg-white/[0.06] transition-colors"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--siena-text-muted)] hover:text-[var(--siena-text)] hover:bg-[var(--siena-hover-overlay)] transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -217,7 +217,7 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-6">
               {/* Left Column: Optional Cover Art */}
               <div className="flex flex-col gap-2.5">
-                <span className="text-[12.5px] font-medium text-slate-300">
+                <span className="text-[12.5px] font-medium text-[var(--siena-text-secondary)]">
                   Обкладинка категорії (необов’язково)
                 </span>
 
@@ -245,10 +245,10 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
                     }
                   }}
                   aria-label="Завантажити або перетягнути обкладинку категорії"
-                  className={`relative aspect-[3/4] rounded-xl overflow-hidden bg-[#0B0D12] border transition-all cursor-pointer group ${
+                  className={`relative aspect-[3/4] rounded-xl overflow-hidden bg-[var(--siena-surface-inset)] border transition-all cursor-pointer group ${
                     isDragOver
-                      ? 'border-[#E5A93C] ring-2 ring-[#E5A93C]/30'
-                      : 'border-white/[0.09] hover:border-[#E5A93C]/60'
+                      ? 'border-[var(--siena-accent)] ring-2 ring-[rgba(var(--siena-accent-rgb),0.3)]'
+                      : 'border-[var(--siena-border)] hover:border-[rgba(var(--siena-accent-rgb),0.6)]'
                   }`}
                 >
                   {values.coverDataUrl ? (
@@ -258,12 +258,12 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <div className="w-full h-full bg-[radial-gradient(ellipse_at_50%_24%,rgba(229,169,60,0.18),rgba(11,13,18,0.96)_72%)] flex flex-col items-center justify-center p-4 text-center">
+                    <div className="w-full h-full bg-[radial-gradient(ellipse_at_50%_24%,rgba(var(--siena-accent-rgb),0.18),rgba(11,13,18,0.96)_72%)] light:bg-[radial-gradient(ellipse_at_50%_24%,rgba(var(--siena-accent-rgb),0.18),rgba(234,238,245,0.98)_72%)] flex flex-col items-center justify-center p-4 text-center">
                       <ImagePlus
-                        className="w-7 h-7 text-[#E5A93C]/75 mb-2"
+                        className="w-7 h-7 text-[rgba(var(--siena-accent-rgb),0.75)] mb-2"
                         aria-hidden="true"
                       />
-                      <span className="text-[12px] font-medium text-slate-300 leading-snug">
+                      <span className="text-[12px] font-medium text-[var(--siena-text-secondary)] leading-snug">
                         Авто-обкладинка
                       </span>
                     </div>
@@ -271,13 +271,13 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
 
                   <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center p-3 text-center">
                     <ImagePlus
-                      className="w-5 h-5 text-[#E5A93C] mb-1.5"
+                      className="w-5 h-5 text-[var(--siena-accent)] mb-1.5"
                       aria-hidden="true"
                     />
                     <span className="text-[12px] font-medium text-slate-100">
                       Натисніть або перетягніть фото
                     </span>
-                    <span className="text-[10.5px] text-[#8B94A6] mt-0.5">
+                    <span className="text-[10.5px] text-slate-300 mt-0.5">
                       або Ctrl+V з буфера
                     </span>
                   </div>
@@ -300,7 +300,7 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="w-full px-3 py-1.5 rounded-lg bg-[#181D27] hover:bg-[#1F2633] border border-white/[0.08] text-[12px] font-medium text-slate-200 inline-flex items-center justify-center gap-1.5 transition-colors"
+                  className="w-full px-3 py-1.5 rounded-lg bg-[var(--siena-surface-2)] hover:bg-[var(--siena-surface-2-hover)] border border-[var(--siena-border)] text-[12px] font-medium text-[var(--siena-text-secondary)] inline-flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <Upload className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Завантажити фото</span>
@@ -313,19 +313,19 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
                     onClick={() =>
                       setValues((prev) => ({ ...prev, coverDataUrl: null }))
                     }
-                    className="w-full px-3 py-1 rounded-lg bg-transparent hover:bg-white/[0.05] text-[11.5px] text-[#8B94A6] hover:text-slate-200 transition-colors"
+                    className="w-full px-3 py-1 rounded-lg bg-transparent hover:bg-[var(--siena-hover-overlay)] text-[11.5px] text-[var(--siena-text-muted)] hover:text-[var(--siena-text)] transition-colors"
                   >
                     Прибрати обкладинку
                   </button>
                 )}
 
-                <p className="text-[11px] text-[#8B94A6] leading-snug">
+                <p className="text-[11px] text-[var(--siena-text-muted)] leading-snug">
                   Якщо не вибрано — автоматично показується обкладинка
                   останнього запущеного елемента
                 </p>
 
                 {coverError && (
-                  <p className="text-[11.5px] text-rose-400 leading-snug">
+                  <p className="text-[11.5px] text-rose-400 light:text-rose-600 leading-snug">
                     {coverError}
                   </p>
                 )}
@@ -336,9 +336,9 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
                 <div>
                   <label
                     htmlFor={nameId}
-                    className="block text-[12.5px] font-medium text-slate-300 mb-1.5"
+                    className="block text-[12.5px] font-medium text-[var(--siena-text-secondary)] mb-1.5"
                   >
-                    Назва категорії <span className="text-[#E5A93C]">*</span>
+                    Назва категорії <span className="text-[var(--siena-accent-text)]">*</span>
                   </label>
                   <input
                     ref={nameInputRef}
@@ -351,16 +351,16 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
                       if (nameError) setNameError(null);
                     }}
                     placeholder="Наприклад: Робота, 3D та монтаж або Кооп-ігри"
-                    className={`w-full rounded-lg bg-[#0B0D12] border px-3 py-2.5 text-[13.5px] text-slate-100 placeholder:text-[#5B6475] focus:outline-none transition-colors ${
+                    className={`w-full rounded-lg bg-[var(--siena-surface-inset)] border px-3 py-2.5 text-[13.5px] text-[var(--siena-text)] placeholder:text-[var(--siena-text-placeholder)] focus:outline-none transition-colors ${
                       nameError
                         ? 'border-rose-500/70 focus:border-rose-400'
-                        : 'border-white/[0.09] focus:border-[#E5A93C]/70'
+                        : 'border-[var(--siena-border)] focus:border-[rgba(var(--siena-accent-rgb),0.7)]'
                     }`}
                   />
                   {nameError && (
                     <p
                       data-testid="category-name-error"
-                      className="mt-1.5 text-[12px] text-rose-400"
+                      className="mt-1.5 text-[12px] text-rose-400 light:text-rose-600"
                     >
                       {nameError}
                     </p>
@@ -368,14 +368,14 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
                 </div>
 
                 <div className="flex flex-col gap-2">
-                  <span className="text-[12.5px] font-medium text-slate-300">
+                  <span className="text-[12.5px] font-medium text-[var(--siena-text-secondary)]">
                     Тип за замовчуванням при додаванні
                   </span>
                   <div
                     role="radiogroup"
                     aria-label="Тип за замовчуванням при додаванні"
                     data-testid="category-default-type-group"
-                    className="inline-flex p-1 rounded-xl bg-[#0B0D12] border border-white/[0.08] w-full sm:w-fit"
+                    className="inline-flex p-1 rounded-xl bg-[var(--siena-surface-inset)] border border-[var(--siena-border)] w-full sm:w-fit"
                   >
                     {(
                       [
@@ -398,10 +398,10 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
                               defaultItemType: opt.id,
                             }))
                           }
-                          className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-[13px] font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                          className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-[13px] font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)] ${
                             isSelected
-                              ? 'bg-[#E5A93C]/[0.16] text-[#F3C264] border border-[#E5A93C]/45 shadow-[0_0_12px_rgba(229,169,60,0.12)]'
-                              : 'text-[#8B94A6] hover:text-slate-200 border border-transparent'
+                              ? 'bg-[rgba(var(--siena-accent-rgb),0.16)] text-[var(--siena-accent-text)] border border-[rgba(var(--siena-accent-rgb),0.45)] shadow-[0_0_12px_rgba(var(--siena-accent-rgb),0.12)]'
+                              : 'text-[var(--siena-text-muted)] hover:text-[var(--siena-text-secondary)] border border-transparent'
                           }`}
                         >
                           <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -410,7 +410,7 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
                       );
                     })}
                   </div>
-                  <p className="text-[11.5px] text-[#8B94A6] leading-snug">
+                  <p className="text-[11.5px] text-[var(--siena-text-muted)] leading-snug">
                     Визначає, що відкриватиметься першим при додаванні нового
                     ярлика всередині цієї категорії. Усередині категорії можна
                     тримати як програми, так і ігри.
@@ -421,11 +421,11 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
           </div>
 
           {/* Footer */}
-          <div className="px-6 py-4 border-t border-white/[0.08] bg-[#0F131B] flex items-center justify-end gap-2.5 shrink-0">
+          <div className="px-6 py-4 border-t border-[var(--siena-border)] bg-[var(--siena-surface-footer)] flex items-center justify-end gap-2.5 shrink-0">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg bg-[#181D27] hover:bg-[#1F2633] border border-white/[0.08] text-[13px] font-medium text-slate-200 transition-colors"
+              className="px-4 py-2 rounded-lg bg-[var(--siena-surface-2)] hover:bg-[var(--siena-surface-2-hover)] border border-[var(--siena-border)] text-[13px] font-medium text-[var(--siena-text-secondary)] transition-colors"
             >
               Скасувати
             </button>
@@ -433,7 +433,7 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
               type="submit"
               disabled={isSubmitting}
               data-testid="category-submit-btn"
-              className="px-5 py-2 rounded-lg bg-gradient-to-b from-[#EAB34B] to-[#D4932A] hover:from-[#F0BC58] hover:to-[#DC9B32] disabled:opacity-60 text-[#141008] text-[13px] font-semibold transition-all"
+              className="px-5 py-2 rounded-lg bg-gradient-to-b from-[var(--siena-accent)] to-[var(--siena-accent-dark)] hover:from-[var(--siena-accent-light)] hover:to-[var(--siena-accent)] disabled:opacity-60 text-[var(--siena-accent-contrast)] text-[13px] font-semibold transition-all"
             >
               {mode === 'edit' ? 'Зберегти зміни' : 'Створити категорію'}
             </button>

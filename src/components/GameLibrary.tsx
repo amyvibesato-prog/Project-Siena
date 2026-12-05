@@ -18,6 +18,7 @@ import type {
   CategoryDisplayMode,
   CustomCategory,
   GameProject,
+  IconFrameMode,
   LibraryItemType,
   LibrarySortOrder,
   SaveProfile,
@@ -30,7 +31,13 @@ import {
 import {
   extractGameNameFromLaunchTarget,
   isSupportedShortcutFile,
+  resolveDesktopFilePath,
 } from '../utils/launchTarget';
+import {
+  LIBRARY_ICON_SIZE_DEFAULT,
+  LIBRARY_ICON_SIZE_MAX,
+  LIBRARY_ICON_SIZE_MIN,
+} from '../utils/settings';
 import { GameCard } from './GameCard';
 
 export interface DroppedShortcutPayload {
@@ -58,6 +65,8 @@ interface GameLibraryProps {
   sortOrder: LibrarySortOrder;
   displayMode?: CategoryDisplayMode;
   showIconLabels?: boolean;
+  iconFrameMode?: IconFrameMode;
+  iconSize?: number;
   searchInputRef: React.RefObject<HTMLInputElement | null>;
   isLoading: boolean;
   onSearchChange: (value: string) => void;
@@ -71,8 +80,6 @@ interface GameLibraryProps {
   onDropShortcut: (payload: DroppedShortcutPayload) => void;
   onUnsupportedShortcutDrop?: () => void;
 }
-
-type ElectronFile = File & { path?: string };
 
 function isFileDragEvent(e: React.DragEvent): boolean {
   const types = Array.from(e.dataTransfer?.types ?? []);
@@ -91,6 +98,8 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
   sortOrder,
   displayMode = 'cards',
   showIconLabels = true,
+  iconFrameMode = 'ambient_poster',
+  iconSize = LIBRARY_ICON_SIZE_DEFAULT,
   searchInputRef,
   isLoading,
   onSearchChange,
@@ -107,6 +116,16 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
   const isAppMode = itemType === 'app';
   const isCategoryMode = Boolean(categoryHeader);
   const isIconsMode = displayMode === 'icons';
+  const resolvedIconSize = Math.min(
+    LIBRARY_ICON_SIZE_MAX,
+    Math.max(
+      LIBRARY_ICON_SIZE_MIN,
+      Math.round(
+        Number.isFinite(iconSize) ? iconSize : LIBRARY_ICON_SIZE_DEFAULT
+      )
+    )
+  );
+  const iconsGridGapClass = resolvedIconSize >= 116 ? 'gap-5' : 'gap-4';
   const [isDragOver, setIsDragOver] = useState(false);
   const dragDepthRef = useRef(0);
 
@@ -148,20 +167,20 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
     dragDepthRef.current = 0;
     setIsDragOver(false);
 
-    const files = Array.from(e.dataTransfer.files ?? []) as ElectronFile[];
+    const files = Array.from(e.dataTransfer.files ?? []);
     if (files.length === 0) {
       return;
     }
 
     const supportedFile = files.find((file) =>
-      isSupportedShortcutFile(file.path || file.name)
+      isSupportedShortcutFile(resolveDesktopFilePath(file))
     );
     if (!supportedFile) {
       onUnsupportedShortcutDrop?.();
       return;
     }
 
-    const fallbackPath = (supportedFile.path || supportedFile.name).trim();
+    const fallbackPath = resolveDesktopFilePath(supportedFile);
     const inspected = await appIconLookupAdapter
       .extractFromFile(supportedFile)
       .catch(() => null);
@@ -198,7 +217,7 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className="relative flex-1 min-w-0 flex flex-col bg-[#0B0D12] overflow-hidden"
+      className="relative flex-1 min-w-0 flex flex-col bg-[var(--siena-bg)] overflow-hidden transition-colors duration-200"
     >
       {/* Clean Top Category Strip when viewing a specific custom category */}
       {categoryHeader && (
@@ -211,16 +230,16 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
               type="button"
               data-testid="back-to-categories-btn"
               onClick={categoryHeader.onBack}
-              className="px-3 py-1.5 rounded-lg bg-[#131720] hover:bg-[#1A202C] border border-white/[0.08] hover:border-[#E5A93C]/45 text-[12.5px] font-medium text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C]"
+              className="px-3 py-1.5 rounded-lg bg-[var(--siena-surface)] hover:bg-[var(--siena-surface-2-hover)] border border-[var(--siena-border)] hover:border-[rgba(var(--siena-accent-rgb),0.45)] text-[12.5px] font-medium text-[var(--siena-text-secondary)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)]"
             >
-              <ArrowLeft className="w-3.5 h-3.5 text-[#E5A93C]" aria-hidden="true" />
+              <ArrowLeft className="w-3.5 h-3.5 text-[var(--siena-accent)]" aria-hidden="true" />
               <span>Усі категорії</span>
             </button>
 
-            <span className="h-4 w-px bg-white/[0.1] shrink-0" aria-hidden="true" />
+            <span className="h-4 w-px bg-[var(--siena-border-strong)] shrink-0" aria-hidden="true" />
 
             <div className="flex items-center gap-2 min-w-0">
-              <h1 className="text-[20px] font-bold tracking-tight text-slate-100 truncate">
+              <h1 className="text-[20px] font-bold tracking-tight text-[var(--siena-text)] truncate">
                 {categoryHeader.category.name}
               </h1>
               <button
@@ -229,7 +248,7 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
                 onClick={categoryHeader.onEditCategory}
                 title="Редагувати категорію"
                 aria-label={`Редагувати категорію «${categoryHeader.category.name}»`}
-                className="w-7 h-7 rounded-lg flex items-center justify-center text-[#8B94A6] hover:text-[#F3C264] hover:bg-white/[0.06] transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C]"
+                className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--siena-text-muted)] hover:text-[var(--siena-accent-text)] hover:bg-[var(--siena-hover-overlay)] transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)]"
               >
                 <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -247,7 +266,7 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
         <div className="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
           <div className="relative w-full max-w-[260px]">
             <Search
-              className="w-4 h-4 text-[#8B94A6] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="w-4 h-4 text-[var(--siena-text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
@@ -269,14 +288,14 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
                     ? 'Пошук програми'
                     : 'Пошук гри'
               }
-              className="w-full bg-[#131720] border border-white/[0.08] focus:border-[#E5A93C]/70 rounded-lg pl-9 pr-8 py-2 text-[13px] text-slate-100 placeholder:text-[#8B94A6] focus:outline-none transition-colors"
+              className="w-full bg-[var(--siena-surface)] border border-[var(--siena-border)] focus:border-[rgba(var(--siena-accent-rgb),0.7)] rounded-lg pl-9 pr-8 py-2 text-[13px] text-[var(--siena-text)] placeholder:text-[var(--siena-text-muted)] focus:outline-none transition-colors"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={onResetSearch}
                 aria-label="Очистити пошук"
-                className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded flex items-center justify-center text-[#8B94A6] hover:text-slate-100 hover:bg-white/[0.08] transition-colors"
+                className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded flex items-center justify-center text-[var(--siena-text-muted)] hover:text-[var(--siena-text)] hover:bg-[var(--siena-hover-overlay-2)] transition-colors"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -288,7 +307,7 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
             role="radiogroup"
             aria-label="Сортування бібліотеки"
             data-testid="library-sort-toggle"
-            className="inline-flex items-center p-0.5 rounded-full bg-[#131720] border border-white/[0.08] shrink-0"
+            className="inline-flex items-center p-0.5 rounded-full bg-[var(--siena-surface)] border border-[var(--siena-border)] shrink-0"
           >
             {(
               [
@@ -305,10 +324,10 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
                   aria-checked={isSelected}
                   data-testid={`sort-option-${option.id}`}
                   onClick={() => onSortChange(option.id)}
-                  className={`px-3 py-1 rounded-full text-[12px] font-medium whitespace-nowrap transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                  className={`px-3 py-1 rounded-full text-[12px] font-medium whitespace-nowrap transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)] ${
                     isSelected
-                      ? 'bg-[#E5A93C]/[0.16] text-[#F3C264] border border-[#E5A93C]/45'
-                      : 'text-[#8B94A6] border border-transparent hover:text-slate-200'
+                      ? 'bg-[rgba(var(--siena-accent-rgb),0.16)] text-[var(--siena-accent-text)] border border-[rgba(var(--siena-accent-rgb),0.45)]'
+                      : 'text-[var(--siena-text-muted)] border border-transparent hover:text-[var(--siena-text-secondary)]'
                   }`}
                 >
                   {option.label}
@@ -323,7 +342,7 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
               role="radiogroup"
               aria-label="Режим відображення"
               data-testid="library-display-mode-toggle"
-              className="inline-flex items-center p-0.5 rounded-full bg-[#131720] border border-white/[0.08] shrink-0"
+              className="inline-flex items-center p-0.5 rounded-full bg-[var(--siena-surface)] border border-[var(--siena-border)] shrink-0"
             >
               <button
                 type="button"
@@ -331,10 +350,10 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
                 aria-checked={!isIconsMode}
                 data-testid="library-display-mode-cards"
                 onClick={() => onDisplayModeChange('cards')}
-                className={`px-3 py-1 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                className={`px-3 py-1 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)] ${
                   !isIconsMode
-                    ? 'bg-[#E5A93C]/[0.16] text-[#F3C264] border border-[#E5A93C]/45'
-                    : 'text-[#8B94A6] border border-transparent hover:text-slate-200'
+                    ? 'bg-[rgba(var(--siena-accent-rgb),0.16)] text-[var(--siena-accent-text)] border border-[rgba(var(--siena-accent-rgb),0.45)]'
+                    : 'text-[var(--siena-text-muted)] border border-transparent hover:text-[var(--siena-text-secondary)]'
                 }`}
               >
                 <LayoutGrid className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -346,10 +365,10 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
                 aria-checked={isIconsMode}
                 data-testid="library-display-mode-icons"
                 onClick={() => onDisplayModeChange('icons')}
-                className={`px-3 py-1 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                className={`px-3 py-1 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)] ${
                   isIconsMode
-                    ? 'bg-[#E5A93C]/[0.16] text-[#F3C264] border border-[#E5A93C]/45'
-                    : 'text-[#8B94A6] border border-transparent hover:text-slate-200'
+                    ? 'bg-[rgba(var(--siena-accent-rgb),0.16)] text-[var(--siena-accent-text)] border border-[rgba(var(--siena-accent-rgb),0.45)]'
+                    : 'text-[var(--siena-text-muted)] border border-transparent hover:text-[var(--siena-text-secondary)]'
                 }`}
               >
                 <Grid3x3 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -364,7 +383,7 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
               role="radiogroup"
               aria-label="Відображення назв"
               data-testid="library-icon-labels-toggle"
-              className="inline-flex items-center p-0.5 rounded-full bg-[#131720] border border-white/[0.08] shrink-0"
+              className="inline-flex items-center p-0.5 rounded-full bg-[var(--siena-surface)] border border-[var(--siena-border)] shrink-0"
             >
               <button
                 type="button"
@@ -372,10 +391,10 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
                 aria-checked={showIconLabels}
                 data-testid="library-icon-labels-on"
                 onClick={() => onShowIconLabelsChange(true)}
-                className={`px-3 py-1 rounded-full text-[12px] font-medium whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                className={`px-3 py-1 rounded-full text-[12px] font-medium whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)] ${
                   showIconLabels
-                    ? 'bg-[#E5A93C]/[0.16] text-[#F3C264] border border-[#E5A93C]/45'
-                    : 'text-[#8B94A6] border border-transparent hover:text-slate-200'
+                    ? 'bg-[rgba(var(--siena-accent-rgb),0.16)] text-[var(--siena-accent-text)] border border-[rgba(var(--siena-accent-rgb),0.45)]'
+                    : 'text-[var(--siena-text-muted)] border border-transparent hover:text-[var(--siena-text-secondary)]'
                 }`}
               >
                 З назвами
@@ -386,10 +405,10 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
                 aria-checked={!showIconLabels}
                 data-testid="library-icon-labels-off"
                 onClick={() => onShowIconLabelsChange(false)}
-                className={`px-3 py-1 rounded-full text-[12px] font-medium whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                className={`px-3 py-1 rounded-full text-[12px] font-medium whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)] ${
                   !showIconLabels
-                    ? 'bg-[#E5A93C]/[0.16] text-[#F3C264] border border-[#E5A93C]/45'
-                    : 'text-[#8B94A6] border border-transparent hover:text-slate-200'
+                    ? 'bg-[rgba(var(--siena-accent-rgb),0.16)] text-[var(--siena-accent-text)] border border-[rgba(var(--siena-accent-rgb),0.45)]'
+                    : 'text-[var(--siena-text-muted)] border border-transparent hover:text-[var(--siena-text-secondary)]'
                 }`}
               >
                 Без назв
@@ -401,7 +420,7 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
         <button
           type="button"
           onClick={onOpenAddGame}
-          className="px-4 py-2 rounded-lg border border-[#E5A93C]/55 bg-[#E5A93C]/[0.08] hover:bg-[#E5A93C]/[0.16] text-[#F3C264] text-[13px] font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5A93C]/70"
+          className="px-4 py-2 rounded-lg border border-[rgba(var(--siena-accent-rgb),0.55)] bg-[rgba(var(--siena-accent-rgb),0.08)] hover:bg-[rgba(var(--siena-accent-rgb),0.16)] text-[var(--siena-accent-text)] text-[13px] font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--siena-accent-rgb),0.7)]"
         >
           <Plus className="w-4 h-4" aria-hidden="true" />
           <span>{isAppMode ? 'Додати програму' : 'Додати гру'}</span>
@@ -409,49 +428,70 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
       </div>
 
       {/* Main Content Area */}
-      <div className="flex-1 min-h-0 overflow-y-auto px-6 pb-24">
+      <div className="flex-1 min-h-0 overflow-y-auto px-6 pt-5 pb-24">
         {isLoading ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5">
-            {Array.from({ length: 5 }).map((_, idx) => (
-              <div key={idx} className="flex flex-col gap-2.5 animate-pulse">
-                <div className="w-full aspect-[2/3] rounded-xl bg-[#131720] border border-white/[0.05]" />
-                <div className="h-4 w-3/4 rounded bg-[#131720]" />
-                <div className="h-5 w-1/2 rounded-full bg-[#131720]" />
-              </div>
-            ))}
-          </div>
+          isIconsMode ? (
+            <div
+              className={`grid ${iconsGridGapClass} items-start justify-start px-1`}
+              style={{
+                gridTemplateColumns: `repeat(auto-fill, ${resolvedIconSize}px)`,
+              }}
+            >
+              {Array.from({ length: 8 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="flex flex-col items-center gap-2 animate-pulse"
+                >
+                  <div className="w-full aspect-square rounded-[21.5%] bg-[var(--siena-surface)] border border-[var(--siena-border-subtle)]" />
+                  {showIconLabels && (
+                    <div className="h-3.5 w-3/4 rounded bg-[var(--siena-surface)]" />
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5 px-1">
+              {Array.from({ length: 5 }).map((_, idx) => (
+                <div key={idx} className="flex flex-col gap-2.5 animate-pulse">
+                  <div className="w-full aspect-[2/3] rounded-xl bg-[var(--siena-surface)] border border-[var(--siena-border-subtle)]" />
+                  <div className="h-4 w-3/4 rounded bg-[var(--siena-surface)]" />
+                  <div className="h-5 w-1/2 rounded-full bg-[var(--siena-surface)]" />
+                </div>
+              ))}
+            </div>
+          )
         ) : totalGamesCount === 0 ? (
           <div className="h-full min-h-[340px] flex flex-col items-center justify-center px-6">
             <div
               data-testid="empty-library-card"
-              className="w-full max-w-[420px] rounded-2xl bg-[#131720]/80 border border-white/[0.07] px-8 py-9 flex flex-col items-center text-center shadow-[0_20px_56px_rgba(0,0,0,0.45)]"
+              className="w-full max-w-[420px] rounded-2xl bg-[var(--siena-surface-soft)] border border-[var(--siena-border-subtle)] px-8 py-9 flex flex-col items-center text-center shadow-[var(--siena-shadow-card)]"
             >
-              <div className="w-14 h-14 rounded-2xl bg-[#0B0D12] border border-[#E5A93C]/25 flex items-center justify-center mb-4 shadow-[0_0_24px_rgba(229,169,60,0.08)]">
+              <div className="w-14 h-14 rounded-2xl bg-[var(--siena-surface-inset)] border border-[rgba(var(--siena-accent-rgb),0.25)] flex items-center justify-center mb-4 shadow-[0_0_24px_rgba(var(--siena-accent-rgb),0.08)]">
                 {isCategoryMode ? (
                   <FolderKanban
-                    className="w-7 h-7 text-[#E5A93C]"
+                    className="w-7 h-7 text-[var(--siena-accent)]"
                     aria-hidden="true"
                   />
                 ) : isAppMode ? (
                   <AppWindow
-                    className="w-7 h-7 text-[#E5A93C]"
+                    className="w-7 h-7 text-[var(--siena-accent)]"
                     aria-hidden="true"
                   />
                 ) : (
                   <Gamepad2
-                    className="w-7 h-7 text-[#E5A93C]"
+                    className="w-7 h-7 text-[var(--siena-accent)]"
                     aria-hidden="true"
                   />
                 )}
               </div>
-              <h2 className="text-[18px] font-semibold text-slate-100 tracking-tight">
+              <h2 className="text-[18px] font-semibold text-[var(--siena-text)] tracking-tight">
                 {categoryHeader
                   ? `Категорія «${categoryHeader.category.name}» порожня`
                   : isAppMode
                     ? 'Бібліотека програм порожня'
                     : 'Бібліотека порожня'}
               </h2>
-              <p className="mt-2 text-[13.5px] text-[#8B94A6] leading-relaxed">
+              <p className="mt-2 text-[13.5px] text-[var(--siena-text-muted)] leading-relaxed">
                 {categoryHeader
                   ? 'Перетягніть ярлик (.lnk, .exe або .url) прямо сюди або додайте перший елемент у цю категорію'
                   : isAppMode
@@ -461,7 +501,7 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
               <button
                 type="button"
                 onClick={onOpenAddGame}
-                className="mt-6 px-5 py-2.5 rounded-xl bg-gradient-to-b from-[#EAB34B] to-[#D4932A] hover:from-[#F0BC58] hover:to-[#DC9B32] text-[#141008] text-[13.5px] font-semibold inline-flex items-center gap-2 transition-all shadow-[0_6px_20px_rgba(229,169,60,0.2)]"
+                className="mt-6 px-5 py-2.5 rounded-xl bg-gradient-to-b from-[var(--siena-accent)] to-[var(--siena-accent-dark)] hover:from-[var(--siena-accent-light)] hover:to-[var(--siena-accent)] text-[var(--siena-accent-contrast)] text-[13.5px] font-semibold inline-flex items-center gap-2 transition-all shadow-[0_6px_20px_rgba(var(--siena-accent-rgb),0.2)]"
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />
                 <span>{isAppMode ? 'Додати програму' : 'Додати гру'}</span>
@@ -470,13 +510,13 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
           </div>
         ) : games.length === 0 ? (
           <div className="h-full min-h-[280px] flex flex-col items-center justify-center text-center px-6">
-            <div className="w-12 h-12 rounded-2xl bg-[#131720] border border-white/[0.08] flex items-center justify-center mb-3.5">
-              <Search className="w-5 h-5 text-[#8B94A6]" aria-hidden="true" />
+            <div className="w-12 h-12 rounded-2xl bg-[var(--siena-surface)] border border-[var(--siena-border)] flex items-center justify-center mb-3.5">
+              <Search className="w-5 h-5 text-[var(--siena-text-muted)]" aria-hidden="true" />
             </div>
-            <h2 className="text-[16px] font-semibold text-slate-100">
+            <h2 className="text-[16px] font-semibold text-[var(--siena-text)]">
               Нічого не знайдено
             </h2>
-            <p className="mt-1 text-[13px] text-[#8B94A6]">
+            <p className="mt-1 text-[13px] text-[var(--siena-text-muted)]">
               {isCategoryMode
                 ? `За запитом «${searchQuery}» у цій категорії нічого не знайдено.`
                 : isAppMode
@@ -486,7 +526,7 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
             <button
               type="button"
               onClick={onResetSearch}
-              className="mt-4 px-3.5 py-2 rounded-lg bg-[#181D27] hover:bg-[#1F2633] border border-white/[0.08] text-[13px] font-medium text-slate-200 inline-flex items-center gap-2 transition-colors"
+              className="mt-4 px-3.5 py-2 rounded-lg bg-[var(--siena-surface-2)] hover:bg-[var(--siena-surface-2-hover)] border border-[var(--siena-border)] text-[13px] font-medium text-[var(--siena-text-secondary)] inline-flex items-center gap-2 transition-colors"
             >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Скинути пошук</span>
@@ -496,10 +536,18 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
           <div
             data-testid="game-grid"
             data-display-mode={isIconsMode ? 'icons' : 'cards'}
+            data-icon-size={isIconsMode ? resolvedIconSize : undefined}
+            style={
+              isIconsMode
+                ? {
+                    gridTemplateColumns: `repeat(auto-fill, ${resolvedIconSize}px)`,
+                  }
+                : undefined
+            }
             className={
               isIconsMode
-                ? 'grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-4'
-                : 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5'
+                ? `grid ${iconsGridGapClass} items-start justify-start px-1`
+                : 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5 px-1'
             }
           >
             {games.map((game) => (
@@ -518,6 +566,7 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
                 isSelected={game.id === selectedGameId}
                 variant={isIconsMode ? 'icons' : 'cards'}
                 showLabel={showIconLabels}
+                iconFrameMode={iconFrameMode}
                 onSelect={onSelectGame}
                 onDoubleClick={onDoubleClickGame}
               />
@@ -530,17 +579,17 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
       {isDragOver && (
         <div
           data-testid="library-drop-overlay"
-          className="pointer-events-none absolute inset-4 z-30 rounded-2xl bg-[#0B0D12]/85 backdrop-blur-md border-2 border-dashed border-[#E5A93C] shadow-[0_0_40px_rgba(229,169,60,0.18)] flex flex-col items-center justify-center text-center px-6 transition-all"
+          className="pointer-events-none absolute inset-4 z-30 rounded-2xl bg-[var(--siena-drop-overlay)] backdrop-blur-md border-2 border-dashed border-[var(--siena-accent)] shadow-[0_0_40px_rgba(var(--siena-accent-rgb),0.18)] flex flex-col items-center justify-center text-center px-6 transition-all"
         >
-          <div className="w-14 h-14 rounded-2xl bg-[#E5A93C]/[0.14] border border-[#E5A93C]/40 flex items-center justify-center mb-3.5">
-            <FileUp className="w-7 h-7 text-[#E5A93C]" aria-hidden="true" />
+          <div className="w-14 h-14 rounded-2xl bg-[rgba(var(--siena-accent-rgb),0.14)] border border-[rgba(var(--siena-accent-rgb),0.4)] flex items-center justify-center mb-3.5">
+            <FileUp className="w-7 h-7 text-[var(--siena-accent)]" aria-hidden="true" />
           </div>
-          <p className="text-[17px] font-semibold text-slate-100">
+          <p className="text-[17px] font-semibold text-[var(--siena-text)]">
             {isAppMode
               ? 'Відпустіть ярлик, щоб додати програму в Project Siena'
               : 'Відпустіть ярлик, щоб додати гру в Project Siena'}
           </p>
-          <p className="mt-1.5 text-[13px] text-[#8B94A6]">
+          <p className="mt-1.5 text-[13px] text-[var(--siena-text-muted)]">
             Підтримуються файли запуску та ярлики .lnk, .exe і .url
           </p>
         </div>

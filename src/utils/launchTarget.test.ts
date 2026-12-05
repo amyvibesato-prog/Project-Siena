@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   extractGameNameFromLaunchTarget,
   isSupportedShortcutFile,
+  resolveDesktopFilePath,
   splitFilePath,
 } from './launchTarget';
 
@@ -85,4 +86,46 @@ test('splitFilePath splits Windows and POSIX file paths cleanly into dir and fil
     fileName: '',
   });
 });
+
+test('resolveDesktopFilePath prefers window.sienaDesktop.getPathForFile over file.name and legacy path', () => {
+  const originalWindow = (globalThis as { window?: unknown }).window;
+  const mockFile = { name: 'OrderPulse.lnk' } as File;
+
+  try {
+    // 1. Electron 32+ getPathForFile bridge takes top priority
+    (globalThis as { window?: unknown }).window = {
+      sienaDesktop: {
+        getPathForFile: (file: File) =>
+          file === mockFile ? '  C:\\Users\\User\\Desktop\\OrderPulse.lnk  ' : '',
+      },
+    };
+    assert.equal(
+      resolveDesktopFilePath(mockFile),
+      'C:\\Users\\User\\Desktop\\OrderPulse.lnk'
+    );
+
+    // 2. Falls back to legacy file.path when bridge returns empty, then file.name
+    const legacyMockFile = {
+      name: 'OrderPulse.lnk',
+      path: '  D:\\Shortcuts\\OrderPulse.lnk  ',
+    } as File & { path: string };
+    (globalThis as { window?: unknown }).window = {
+      sienaDesktop: {
+        getPathForFile: () => '   ',
+      },
+    };
+    assert.equal(
+      resolveDesktopFilePath(legacyMockFile),
+      'D:\\Shortcuts\\OrderPulse.lnk'
+    );
+    assert.equal(resolveDesktopFilePath(mockFile), 'OrderPulse.lnk');
+  } finally {
+    if (originalWindow === undefined) {
+      delete (globalThis as { window?: unknown }).window;
+    } else {
+      (globalThis as { window?: unknown }).window = originalWindow;
+    }
+  }
+});
+
 

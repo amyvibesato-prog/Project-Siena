@@ -103,6 +103,18 @@ export type OverlayModeVariant = 'vertical_line' | 'direct_dock';
 
 export type CategoryDisplayMode = 'cards' | 'icons';
 
+export type IconFrameMode = 'ambient_poster' | 'obsidian_badge';
+
+export type AccentColorMode = 'system' | 'custom';
+
+export type AppThemeMode = 'system' | 'dark' | 'light';
+
+export interface SavedAccentSwatch {
+  id: string;
+  hex: string;
+  name?: string;
+}
+
 export type DirectOverlaySourceType = 'category' | 'custom_list';
 
 export type DirectOverlayPlacement =
@@ -143,6 +155,12 @@ export interface AppSettings {
   directOverlayShowLabels: boolean;
   categoryDisplayMode: CategoryDisplayMode;
   categoryIconsShowLabels: boolean;
+  iconFrameMode: IconFrameMode;
+  libraryIconSize: number;
+  themeMode: AppThemeMode;
+  accentColorMode: AccentColorMode;
+  customAccentHex: string;
+  savedAccentSwatches: SavedAccentSwatch[];
 }
 
 export interface VirtualSaveFile {

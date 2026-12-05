@@ -11,6 +11,7 @@ import {
   inspectShortcutOrExecutableFile,
   renderDibIconPayloadToPngDataUrl,
 } from '../utils/fileIconExtractor';
+import { resolveDesktopFilePath } from '../utils/launchTarget';
 
 export interface ExtractedFileInspectionResult {
   resolvedLaunchTarget: string;
@@ -112,8 +113,8 @@ function drawRoundedRectPath(
 
 /**
  * Composes a fetched raster icon (PNG/JPG/WebP/ICO data URL) onto a cohesive
- * 400x600 obsidian poster centered at (200, 300) so both 2:3 library cards and
- * 1:1 overlay tiles frame the app icon cleanly.
+ * 600x900 obsidian poster centered at (300, 450) so both 2:3 library cards and
+ * 1:1 overlay tiles frame the app icon cleanly with high-DPI sharpness.
  */
 async function composeRasterIconPosterDataUrl(
   rawDataUrl: string,
@@ -134,68 +135,68 @@ async function composeRasterIconPosterDataUrl(
   }
 
   const canvas = document.createElement('canvas');
-  canvas.width = 400;
-  canvas.height = 600;
+  canvas.width = 600;
+  canvas.height = 900;
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     return rawDataUrl;
   }
 
   // Dark obsidian base gradient
-  const bg = ctx.createLinearGradient(0, 0, 400, 600);
+  const bg = ctx.createLinearGradient(0, 0, 600, 900);
   bg.addColorStop(0, '#171E2C');
   bg.addColorStop(0.55, '#10141E');
   bg.addColorStop(1, '#080A0F');
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 400, 600);
+  ctx.fillRect(0, 0, 600, 900);
 
   // Subtle ambient glow from the icon itself
   ctx.save();
   try {
     if ('filter' in ctx) {
-      ctx.filter = 'blur(42px)';
+      ctx.filter = 'blur(63px)';
     }
     ctx.globalAlpha = 0.24;
-    ctx.drawImage(img, 20, 120, 360, 360);
+    ctx.drawImage(img, 30, 180, 540, 540);
   } catch {
     // Ignore filter fallback
   }
   ctx.restore();
 
   // Accent radial highlight around center badge
-  const radial = ctx.createRadialGradient(200, 300, 20, 200, 300, 215);
+  const radial = ctx.createRadialGradient(300, 450, 30, 300, 450, 323);
   radial.addColorStop(0, `${accentHex}38`);
   radial.addColorStop(0.65, `${accentHex}10`);
   radial.addColorStop(1, 'rgba(8, 10, 15, 0)');
   ctx.fillStyle = radial;
-  ctx.fillRect(0, 0, 400, 600);
+  ctx.fillRect(0, 0, 600, 900);
 
-  // Frosted glass center tile (dead-center at 200, 300 -> fits 1:1 overlay crops)
-  const badgeX = 88;
-  const badgeY = 188;
-  const badgeSize = 224;
+  // Frosted glass center tile (dead-center at 300, 450 -> preserves 224/400 = 336/600 = 0.56 ratio)
+  const badgeX = 132;
+  const badgeY = 282;
+  const badgeSize = 336;
   ctx.save();
   ctx.shadowColor = 'rgba(0, 0, 0, 0.58)';
-  ctx.shadowBlur = 28;
-  ctx.shadowOffsetY = 12;
-  drawRoundedRectPath(ctx, badgeX, badgeY, badgeSize, badgeSize, 48);
+  ctx.shadowBlur = 42;
+  ctx.shadowOffsetY = 18;
+  drawRoundedRectPath(ctx, badgeX, badgeY, badgeSize, badgeSize, 72);
   ctx.fillStyle = 'rgba(18, 23, 35, 0.88)';
   ctx.fill();
   ctx.restore();
 
-  drawRoundedRectPath(ctx, badgeX, badgeY, badgeSize, badgeSize, 48);
+  drawRoundedRectPath(ctx, badgeX, badgeY, badgeSize, badgeSize, 72);
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 2.25;
   ctx.stroke();
 
   // Draw crisp icon inside padded rounded clip
-  const innerPad = 24;
+  const innerPad = 36;
   const iconSize = badgeSize - innerPad * 2;
   const iconX = badgeX + innerPad;
   const iconY = badgeY + innerPad;
 
   ctx.save();
-  drawRoundedRectPath(ctx, iconX, iconY, iconSize, iconSize, 32);
+  drawRoundedRectPath(ctx, iconX, iconY, iconSize, iconSize, 48);
   ctx.clip();
   ctx.drawImage(img, iconX, iconY, iconSize, iconSize);
   ctx.restore();
@@ -498,9 +499,13 @@ export function createAppIconLookupAdapter(): AppIconLookupAdapter {
 
       // 1. Native Electron bridge when real path on disk is available
       const nativeBridge = resolveNativeCoversBridge();
-      const electronPath = (file as File & { path?: string }).path?.trim();
+      const resolvedFilePath = resolveDesktopFilePath(file);
+      const hasFullPath =
+        resolvedFilePath.length > 0 && resolvedFilePath !== file.name.trim();
       const nativeCandidatePath =
-        electronPath || inspected.iconLocationHint || inspected.resolvedLaunchTarget;
+        (hasFullPath ? resolvedFilePath : '') ||
+        inspected.iconLocationHint ||
+        inspected.resolvedLaunchTarget;
       if (nativeBridge?.extractAppIcon && nativeCandidatePath) {
         try {
           const nativeRaw = await nativeBridge.extractAppIcon(

@@ -31,18 +31,18 @@ export const ToastContainer: React.FC<ToastContainerProps> = ({
               : Info;
         const iconColor =
           tone === 'success'
-            ? 'text-[#34D399]'
+            ? 'text-[#34D399] light:text-emerald-600'
             : tone === 'warning'
-              ? 'text-[#E5A93C]'
+              ? 'text-[var(--siena-accent-text)]'
               : tone === 'error'
-                ? 'text-rose-400'
-                : 'text-[#E5A93C]';
+                ? 'text-rose-400 light:text-rose-600'
+                : 'text-[var(--siena-accent-text)]';
 
         return (
           <div
             key={toast.id}
             role="status"
-            className="pointer-events-auto flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#181D27]/95 border border-white/[0.1] shadow-[0_12px_32px_rgba(0,0,0,0.45)] backdrop-blur-md text-[13px] text-slate-100"
+            className="pointer-events-auto flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl bg-[var(--siena-toast-bg)] border border-[var(--siena-border-strong)] shadow-[var(--siena-shadow-island)] backdrop-blur-md text-[13px] text-[var(--siena-text)]"
           >
             <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${iconColor}`} aria-hidden="true" />
             <span className="flex-1 min-w-0 leading-snug [overflow-wrap:anywhere]">
@@ -52,7 +52,7 @@ export const ToastContainer: React.FC<ToastContainerProps> = ({
               type="button"
               onClick={() => onDismiss(toast.id)}
               aria-label="Закрити сповіщення"
-              className="text-[#8B94A6] hover:text-slate-100 transition-colors shrink-0"
+              className="text-[var(--siena-text-muted)] hover:text-[var(--siena-text)] transition-colors shrink-0"
             >
               <X className="w-3.5 h-3.5" />
             </button>

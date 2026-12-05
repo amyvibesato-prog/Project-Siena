@@ -75,7 +75,7 @@ const CategoryPortalCard: React.FC<CategoryPortalCardProps> = ({
   return (
     <div
       data-testid={`category-card-${category.id}`}
-      className="group relative rounded-2xl overflow-hidden bg-[#131720] border border-white/[0.09] hover:border-[#E5A93C]/75 hover:shadow-[0_24px_64px_rgba(0,0,0,0.68),0_0_32px_rgba(229,169,60,0.18)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+      className="group relative rounded-2xl overflow-hidden bg-[#131720] border border-[var(--siena-border-strong)] hover:border-[rgba(var(--siena-accent-rgb),0.75)] hover:shadow-[var(--siena-shadow-card),0_0_32px_rgba(var(--siena-accent-rgb),0.18)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
     >
       {/* Top-Right Subtle Hover Actions (Sibling to main button to avoid nested buttons) */}
       <div className="absolute top-5 right-5 z-20 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200">
@@ -88,7 +88,7 @@ const CategoryPortalCard: React.FC<CategoryPortalCardProps> = ({
           }}
           title="Редагувати категорію"
           aria-label={`Редагувати категорію «${category.name}»`}
-          className="w-8 h-8 rounded-lg bg-[#0B0D12]/80 hover:bg-[#181D27] backdrop-blur-md border border-white/[0.12] hover:border-[#E5A93C]/60 flex items-center justify-center text-slate-300 hover:text-[#F3C264] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C]"
+          className="w-8 h-8 rounded-lg bg-[#0B0D12]/80 hover:bg-[#181D27] backdrop-blur-md border border-white/[0.12] hover:border-[rgba(var(--siena-accent-rgb),0.6)] flex items-center justify-center text-slate-300 hover:text-[var(--siena-accent-light)] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)]"
         >
           <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
@@ -113,7 +113,7 @@ const CategoryPortalCard: React.FC<CategoryPortalCardProps> = ({
         onClick={onOpen}
         title={category.name}
         aria-label={`${category.name} — ${countLabel}. ${captionLabel}`}
-        className="relative w-full min-h-[320px] sm:min-h-[350px] text-left flex flex-col justify-between p-6 sm:p-7 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#E5A93C]"
+        className="relative w-full min-h-[320px] sm:min-h-[350px] text-left flex flex-col justify-between p-6 sm:p-7 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--siena-accent)]"
       >
         {/* Background Cover or Atmospheric Fallback Gradient */}
         {coverSrc ? (
@@ -134,7 +134,7 @@ const CategoryPortalCard: React.FC<CategoryPortalCardProps> = ({
             aria-hidden="true"
             className={`absolute inset-0 transition-transform duration-500 ease-out group-hover:scale-105 ${
               isGameDefault
-                ? 'bg-[radial-gradient(ellipse_at_50%_22%,rgba(229,169,60,0.22),rgba(19,23,32,0.92)_62%,#0B0D12_100%)]'
+                ? 'bg-[radial-gradient(ellipse_at_50%_22%,rgba(var(--siena-accent-rgb),0.22),rgba(19,23,32,0.92)_62%,#0B0D12_100%)]'
                 : 'bg-[radial-gradient(ellipse_at_50%_22%,rgba(100,116,139,0.24),rgba(19,23,32,0.94)_62%,#0B0D12_100%)]'
             }`}
           />
@@ -159,14 +159,14 @@ const CategoryPortalCard: React.FC<CategoryPortalCardProps> = ({
         {/* Subtle Warm Top Rim Highlight on Hover */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#E5A93C]/0 to-transparent group-hover:via-[#E5A93C]/70 transition-all duration-300"
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[rgba(var(--siena-accent-rgb),0)] to-transparent group-hover:via-[rgba(var(--siena-accent-rgb),0.7)] transition-all duration-300"
         />
 
         {/* Top Row: Category Emblem + Item Count Pill */}
         <div className="relative z-10 flex items-center gap-2.5 pr-20">
-          <div className="w-10 h-10 rounded-xl bg-[#0B0D12]/75 backdrop-blur-md border border-white/[0.1] group-hover:border-[#E5A93C]/50 flex items-center justify-center transition-colors shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[#0B0D12]/75 backdrop-blur-md border border-white/[0.1] group-hover:border-[rgba(var(--siena-accent-rgb),0.5)] flex items-center justify-center transition-colors shrink-0">
             <Icon
-              className="w-4.5 h-4.5 text-[#E5A93C] transition-transform duration-300 group-hover:scale-110"
+              className="w-4.5 h-4.5 text-[var(--siena-accent)] transition-transform duration-300 group-hover:scale-110"
               aria-hidden="true"
             />
           </div>
@@ -256,7 +256,7 @@ const CategoryIconTile: React.FC<CategoryIconTileProps> = ({
           }}
           title="Редагувати категорію"
           aria-label={`Редагувати категорію «${category.name}»`}
-          className="w-7 h-7 rounded-lg bg-[#0B0D12]/85 hover:bg-[#181D27] backdrop-blur-md border border-white/[0.12] hover:border-[#E5A93C]/60 flex items-center justify-center text-slate-300 hover:text-[#F3C264] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C]"
+          className="w-7 h-7 rounded-lg bg-[#0B0D12]/85 hover:bg-[#181D27] backdrop-blur-md border border-white/[0.12] hover:border-[rgba(var(--siena-accent-rgb),0.6)] flex items-center justify-center text-slate-300 hover:text-[var(--siena-accent-light)] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)]"
         >
           <Pencil className="w-3 h-3" aria-hidden="true" />
         </button>
@@ -281,7 +281,7 @@ const CategoryIconTile: React.FC<CategoryIconTileProps> = ({
         onClick={onOpen}
         title={category.name}
         aria-label={`${category.name} — ${countLabel}`}
-        className="relative w-full aspect-square rounded-2xl overflow-hidden bg-[#131720] border border-white/[0.09] group-hover:border-[#E5A93C]/75 group-hover:shadow-[0_18px_44px_rgba(0,0,0,0.62),0_0_26px_rgba(229,169,60,0.16)] group-hover:-translate-y-0.5 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5A93C]"
+        className="relative w-full aspect-square rounded-2xl overflow-hidden bg-[var(--siena-surface)] border border-[var(--siena-border-strong)] group-hover:border-[rgba(var(--siena-accent-rgb),0.75)] group-hover:shadow-[var(--siena-shadow-card),0_0_26px_rgba(var(--siena-accent-rgb),0.16)] group-hover:-translate-y-0.5 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--siena-accent)]"
       >
         {coverSrc ? (
           <img
@@ -295,12 +295,12 @@ const CategoryIconTile: React.FC<CategoryIconTileProps> = ({
           <div
             className={`w-full h-full flex items-center justify-center transition-transform duration-300 group-hover:scale-[1.04] ${
               isGameDefault
-                ? 'bg-[radial-gradient(circle_at_50%_35%,rgba(229,169,60,0.2),rgba(19,23,32,0.95)_70%,#0B0D12_100%)]'
-                : 'bg-[radial-gradient(circle_at_50%_35%,rgba(100,116,139,0.22),rgba(19,23,32,0.96)_70%,#0B0D12_100%)]'
+                ? 'bg-[radial-gradient(circle_at_50%_35%,rgba(var(--siena-accent-rgb),0.2),rgba(19,23,32,0.95)_70%,#0B0D12_100%)] light:bg-[radial-gradient(circle_at_50%_35%,rgba(var(--siena-accent-rgb),0.16),#E2E8F0_74%,#EEF2F7_100%)]'
+                : 'bg-[radial-gradient(circle_at_50%_35%,rgba(100,116,139,0.22),rgba(19,23,32,0.96)_70%,#0B0D12_100%)] light:bg-[radial-gradient(circle_at_50%_35%,rgba(100,116,139,0.16),#E2E8F0_74%,#EEF2F7_100%)]'
             }`}
           >
-            <div className="w-12 h-12 rounded-2xl bg-[#0B0D12]/80 border border-white/[0.1] flex items-center justify-center shadow-lg">
-              <Icon className="w-6 h-6 text-[#E5A93C]" aria-hidden="true" />
+            <div className="w-12 h-12 rounded-2xl bg-[#0B0D12]/80 light:bg-white/90 border border-white/[0.1] light:border-slate-900/[0.08] flex items-center justify-center shadow-lg">
+              <Icon className="w-6 h-6 text-[var(--siena-accent-text)]" aria-hidden="true" />
             </div>
           </div>
         )}
@@ -309,7 +309,7 @@ const CategoryIconTile: React.FC<CategoryIconTileProps> = ({
       {showLabel && (
         <span
           data-testid={`category-icon-label-${category.id}`}
-          className="mt-2 px-1 text-[13px] font-semibold leading-tight text-slate-100 text-center truncate w-full block"
+          className="mt-2 px-1 text-[13px] font-semibold leading-tight text-[var(--siena-text)] text-center truncate w-full block"
         >
           {category.name}
         </span>
@@ -337,12 +337,12 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
     <section
       aria-label="Категорії"
       data-testid="categories-view"
-      className="flex-1 min-h-0 overflow-y-auto bg-[#0B0D12] px-6 sm:px-10 py-8 pb-24"
+      className="flex-1 min-h-0 overflow-y-auto bg-[var(--siena-bg)] px-6 sm:px-10 py-8 pb-24"
     >
       <div className="w-full max-w-[1180px] mx-auto flex flex-col gap-7">
         {/* Header Bar */}
         <header className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-[24px] sm:text-[26px] font-bold tracking-tight text-slate-100">
+          <h1 className="text-[24px] sm:text-[26px] font-bold tracking-tight text-[var(--siena-text)]">
             Категорії
           </h1>
 
@@ -352,7 +352,7 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
                 role="radiogroup"
                 aria-label="Режим відображення категорій"
                 data-testid="categories-display-mode-toggle"
-                className="inline-flex items-center p-0.5 rounded-full bg-[#131720] border border-white/[0.08] shrink-0"
+                className="inline-flex items-center p-0.5 rounded-full bg-[var(--siena-surface)] border border-[var(--siena-border)] shadow-[var(--siena-shadow-sm)] shrink-0"
               >
                 <button
                   type="button"
@@ -360,10 +360,10 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
                   aria-checked={!isIconsMode}
                   data-testid="categories-display-mode-cards"
                   onClick={() => onDisplayModeChange('cards')}
-                  className={`px-3 py-1.5 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                  className={`px-3 py-1.5 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)] ${
                     !isIconsMode
-                      ? 'bg-[#E5A93C]/[0.16] text-[#F3C264] border border-[#E5A93C]/45'
-                      : 'text-[#8B94A6] border border-transparent hover:text-slate-200'
+                      ? 'bg-[rgba(var(--siena-accent-rgb),0.16)] text-[var(--siena-accent-text)] border border-[rgba(var(--siena-accent-rgb),0.45)]'
+                      : 'text-[var(--siena-text-muted)] border border-transparent hover:text-[var(--siena-text)]'
                   }`}
                 >
                   <LayoutGrid
@@ -378,10 +378,10 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
                   aria-checked={isIconsMode}
                   data-testid="categories-display-mode-icons"
                   onClick={() => onDisplayModeChange('icons')}
-                  className={`px-3 py-1.5 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                  className={`px-3 py-1.5 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)] ${
                     isIconsMode
-                      ? 'bg-[#E5A93C]/[0.16] text-[#F3C264] border border-[#E5A93C]/45'
-                      : 'text-[#8B94A6] border border-transparent hover:text-slate-200'
+                      ? 'bg-[rgba(var(--siena-accent-rgb),0.16)] text-[var(--siena-accent-text)] border border-[rgba(var(--siena-accent-rgb),0.45)]'
+                      : 'text-[var(--siena-text-muted)] border border-transparent hover:text-[var(--siena-text)]'
                   }`}
                 >
                   <Grid3x3
@@ -398,7 +398,7 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
                 role="radiogroup"
                 aria-label="Відображення назв категорій"
                 data-testid="categories-icon-labels-toggle"
-                className="inline-flex items-center p-0.5 rounded-full bg-[#131720] border border-white/[0.08] shrink-0"
+                className="inline-flex items-center p-0.5 rounded-full bg-[var(--siena-surface)] border border-[var(--siena-border)] shadow-[var(--siena-shadow-sm)] shrink-0"
               >
                 <button
                   type="button"
@@ -406,10 +406,10 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
                   aria-checked={showIconLabels}
                   data-testid="categories-icon-labels-on"
                   onClick={() => onShowIconLabelsChange(true)}
-                  className={`px-3 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                  className={`px-3 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)] ${
                     showIconLabels
-                      ? 'bg-[#E5A93C]/[0.16] text-[#F3C264] border border-[#E5A93C]/45'
-                      : 'text-[#8B94A6] border border-transparent hover:text-slate-200'
+                      ? 'bg-[rgba(var(--siena-accent-rgb),0.16)] text-[var(--siena-accent-text)] border border-[rgba(var(--siena-accent-rgb),0.45)]'
+                      : 'text-[var(--siena-text-muted)] border border-transparent hover:text-[var(--siena-text)]'
                   }`}
                 >
                   З назвами
@@ -420,10 +420,10 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
                   aria-checked={!showIconLabels}
                   data-testid="categories-icon-labels-off"
                   onClick={() => onShowIconLabelsChange(false)}
-                  className={`px-3 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                  className={`px-3 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)] ${
                     !showIconLabels
-                      ? 'bg-[#E5A93C]/[0.16] text-[#F3C264] border border-[#E5A93C]/45'
-                      : 'text-[#8B94A6] border border-transparent hover:text-slate-200'
+                      ? 'bg-[rgba(var(--siena-accent-rgb),0.16)] text-[var(--siena-accent-text)] border border-[rgba(var(--siena-accent-rgb),0.45)]'
+                      : 'text-[var(--siena-text-muted)] border border-transparent hover:text-[var(--siena-text)]'
                   }`}
                 >
                   Без назв
@@ -435,7 +435,7 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
               type="button"
               data-testid="new-category-btn"
               onClick={onCreateCategory}
-              className="px-4 py-2 rounded-lg border border-[#E5A93C]/55 bg-[#E5A93C]/[0.08] hover:bg-[#E5A93C]/[0.16] text-[#F3C264] text-[13px] font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5A93C]/70"
+              className="px-4 py-2 rounded-lg border border-[rgba(var(--siena-accent-rgb),0.55)] bg-[rgba(var(--siena-accent-rgb),0.08)] hover:bg-[rgba(var(--siena-accent-rgb),0.16)] text-[var(--siena-accent-text)] text-[13px] font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--siena-accent-rgb),0.7)]"
             >
               <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Нова категорія</span>
@@ -449,7 +449,7 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
             {Array.from({ length: 3 }).map((_, idx) => (
               <div
                 key={idx}
-                className="min-h-[320px] sm:min-h-[350px] rounded-2xl bg-[#131720] border border-white/[0.06] animate-pulse"
+                className="min-h-[320px] sm:min-h-[350px] rounded-2xl bg-[var(--siena-surface)] border border-[var(--siena-border-subtle)] animate-pulse"
               />
             ))}
           </div>
@@ -458,18 +458,18 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
           <div className="min-h-[360px] flex items-center justify-center py-8">
             <div
               data-testid="empty-categories-card"
-              className="w-full max-w-[460px] rounded-2xl bg-[#131720]/85 border border-white/[0.07] px-8 py-10 flex flex-col items-center text-center shadow-[0_20px_56px_rgba(0,0,0,0.45)]"
+              className="w-full max-w-[460px] rounded-2xl bg-[var(--siena-surface)] border border-[var(--siena-border)] px-8 py-10 flex flex-col items-center text-center shadow-[var(--siena-shadow-card)]"
             >
-              <div className="w-14 h-14 rounded-2xl bg-[#0B0D12] border border-[#E5A93C]/25 flex items-center justify-center mb-4 shadow-[0_0_24px_rgba(229,169,60,0.08)]">
+              <div className="w-14 h-14 rounded-2xl bg-[var(--siena-surface-2)] border border-[rgba(var(--siena-accent-rgb),0.25)] flex items-center justify-center mb-4 shadow-[0_0_24px_rgba(var(--siena-accent-rgb),0.08)]">
                 <FolderKanban
-                  className="w-7 h-7 text-[#E5A93C]"
+                  className="w-7 h-7 text-[var(--siena-accent)]"
                   aria-hidden="true"
                 />
               </div>
-              <h2 className="text-[18px] font-semibold text-slate-100 tracking-tight">
+              <h2 className="text-[18px] font-semibold text-[var(--siena-text)] tracking-tight">
                 Власних категорій ще немає
               </h2>
-              <p className="mt-2 text-[13.5px] text-[#8B94A6] leading-relaxed">
+              <p className="mt-2 text-[13.5px] text-[var(--siena-text-muted)] leading-relaxed">
                 Створіть власні категорії, щоб розкласти програми й ігри під
                 себе — наприклад «Робота», «3D та монтаж» або «Кооп»
               </p>
@@ -477,7 +477,7 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
                 type="button"
                 data-testid="empty-create-category-btn"
                 onClick={onCreateCategory}
-                className="mt-6 px-5 py-2.5 rounded-xl bg-gradient-to-b from-[#EAB34B] to-[#D4932A] hover:from-[#F0BC58] hover:to-[#DC9B32] text-[#141008] text-[13.5px] font-semibold inline-flex items-center gap-2 transition-all shadow-[0_6px_20px_rgba(229,169,60,0.2)]"
+                className="mt-6 px-5 py-2.5 rounded-xl bg-gradient-to-b from-[var(--siena-accent)] to-[var(--siena-accent-dark)] hover:from-[var(--siena-accent-light)] hover:to-[var(--siena-accent)] text-[var(--siena-accent-contrast)] text-[13.5px] font-semibold inline-flex items-center gap-2 transition-all shadow-[0_6px_20px_rgba(var(--siena-accent-rgb),0.2)]"
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />
                 <span>Створити категорію</span>

@@ -76,10 +76,10 @@ export const DynamicIslandMenu: React.FC<DynamicIslandMenuProps> = ({
       className="absolute bottom-5 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100%-1.5rem)]"
     >
       <div
-        className={`h-[46px] flex items-center rounded-full backdrop-blur-md shadow-[0_14px_38px_rgba(0,0,0,0.6)] overflow-hidden transition-[max-width,background-color,border-color,box-shadow,padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`h-[46px] flex items-center rounded-full backdrop-blur-md bg-[var(--siena-surface-glass)] overflow-hidden transition-[max-width,background-color,border-color,box-shadow,padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isExpanded
-            ? 'max-w-[780px] px-1.5 bg-[#131720]/95 border border-[#E5A93C]/30 shadow-[0_16px_42px_rgba(0,0,0,0.68),0_0_24px_rgba(229,169,60,0.1)]'
-            : 'max-w-[220px] px-1 bg-[#131720]/90 border border-white/10 hover:border-[#E5A93C]/50 hover:shadow-[0_14px_38px_rgba(0,0,0,0.62),0_0_18px_rgba(229,169,60,0.14)]'
+            ? 'max-w-[780px] px-1.5 border border-[rgba(var(--siena-accent-rgb),0.3)] shadow-[var(--siena-shadow-island),0_0_24px_rgba(var(--siena-accent-rgb),0.1)]'
+            : 'max-w-[220px] px-1 border border-[var(--siena-border-strong)] shadow-[var(--siena-shadow-island)] hover:border-[rgba(var(--siena-accent-rgb),0.5)] hover:shadow-[var(--siena-shadow-island),0_0_18px_rgba(var(--siena-accent-rgb),0.14)]'
         }`}
       >
         {/* Collapsed Trigger State */}
@@ -98,15 +98,15 @@ export const DynamicIslandMenu: React.FC<DynamicIslandMenuProps> = ({
             tabIndex={isExpanded ? -1 : 0}
             aria-expanded={isExpanded}
             aria-label={`Відкрити навігацію: ${currentItem.label}`}
-            className="h-[36px] px-3.5 rounded-full flex items-center gap-2.5 text-[13px] font-medium text-slate-100 whitespace-nowrap focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C]"
+            className="h-[36px] px-3.5 rounded-full flex items-center gap-2.5 text-[13px] font-medium text-[var(--siena-text)] whitespace-nowrap focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)]"
           >
             <Menu
-              className="w-3.5 h-3.5 text-[#8B94A6] shrink-0"
+              className="w-3.5 h-3.5 text-[var(--siena-text-muted)] shrink-0"
               aria-hidden={true}
             />
             <span>{currentItem.label}</span>
             <span
-              className="w-1.5 h-1.5 rounded-full bg-[#E5A93C] shadow-[0_0_8px_rgba(229,169,60,0.85)] shrink-0"
+              className="w-1.5 h-1.5 rounded-full bg-[var(--siena-accent)] shadow-[0_0_8px_rgba(var(--siena-accent-rgb),0.85)] shrink-0"
               aria-hidden={true}
             />
           </button>
@@ -135,15 +135,17 @@ export const DynamicIslandMenu: React.FC<DynamicIslandMenuProps> = ({
                   onSelectView(item.id);
                   onCollapse();
                 }}
-                className={`h-[34px] px-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                className={`h-[34px] px-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)] ${
                   isActive
-                    ? 'bg-[#E5A93C]/[0.15] border border-[#E5A93C]/40 text-[#F3C264]'
-                    : 'border border-transparent text-[#9AA3B5] hover:text-slate-100 hover:bg-white/[0.06]'
+                    ? 'bg-[rgba(var(--siena-accent-rgb),0.15)] border border-[rgba(var(--siena-accent-rgb),0.4)] text-[var(--siena-accent-text)]'
+                    : 'border border-transparent text-[var(--siena-text-subtle)] hover:text-[var(--siena-text)] hover:bg-[var(--siena-hover-overlay)]'
                 }`}
               >
                 <Icon
                   className={`w-3.5 h-3.5 shrink-0 ${
-                    isActive ? 'text-[#E5A93C]' : 'text-[#8B94A6]'
+                    isActive
+                      ? 'text-[var(--siena-accent)]'
+                      : 'text-[var(--siena-text-muted)]'
                   }`}
                   aria-hidden={true}
                 />
@@ -153,7 +155,7 @@ export const DynamicIslandMenu: React.FC<DynamicIslandMenuProps> = ({
           })}
 
           <span
-            className="w-px h-4 bg-white/[0.1] mx-0.5 shrink-0"
+            className="w-px h-4 bg-[var(--siena-border-strong)] mx-0.5 shrink-0"
             aria-hidden="true"
           />
 
@@ -163,7 +165,7 @@ export const DynamicIslandMenu: React.FC<DynamicIslandMenuProps> = ({
             tabIndex={isExpanded ? 0 : -1}
             onClick={onCollapse}
             aria-label="Згорнути меню навігації"
-            className="w-[32px] h-[32px] rounded-full flex items-center justify-center text-[#8B94A6] hover:text-slate-100 hover:bg-white/[0.08] shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C]"
+            className="w-[32px] h-[32px] rounded-full flex items-center justify-center text-[var(--siena-text-muted)] hover:text-[var(--siena-text)] hover:bg-[var(--siena-hover-overlay-2)] shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--siena-accent)]"
           >
             <X className="w-3.5 h-3.5" aria-hidden={true} />
           </button>

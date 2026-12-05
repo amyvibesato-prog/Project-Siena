@@ -1,3 +1,4 @@
+import type { GameProject, IconFrameMode } from '../types/bridge';
 import { extractGameNameFromLaunchTarget } from './launchTarget';
 
 export interface KnownAppDescriptor {
@@ -856,3 +857,27 @@ export function composeSimpleIconPosterSvgDataUrl(
 
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
+
+export interface AppIconFramePresentation {
+  isObsidianBadge: boolean;
+  useZoomCrop: boolean;
+}
+
+/**
+ * Computes square (1:1) icon-tile framing presentation for a library item.
+ * Only app items (`itemType === 'app'`) opt into `obsidian_badge` 1.84x center zoom,
+ * leaving full-bleed 2:3 game box art untouched.
+ */
+export function getAppIconFramePresentation(
+  item: Pick<GameProject, 'itemType' | 'coverDataUrl'>,
+  iconFrameMode: IconFrameMode = 'ambient_poster'
+): AppIconFramePresentation {
+  const isObsidianBadge =
+    iconFrameMode === 'obsidian_badge' && item.itemType === 'app';
+  const hasCover = Boolean(item.coverDataUrl && item.coverDataUrl.trim());
+  return {
+    isObsidianBadge,
+    useZoomCrop: isObsidianBadge && hasCover,
+  };
+}
+

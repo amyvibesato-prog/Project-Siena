@@ -24,6 +24,7 @@ import { TitleBar } from './components/TitleBar';
 import { ToastContainer } from './components/ToastContainer';
 import { appIconLookupAdapter } from './storage/AppIconLookupAdapter';
 import { bridgeAdapter } from './storage/IndexedDBBridgeAdapter';
+import { themeAdapter } from './storage/ThemeAdapter';
 import {
   updaterAdapter,
   WEB_UNSUPPORTED_UPDATER_STATE,
@@ -47,6 +48,12 @@ import type {
   VirtualSaveFile,
 } from './types/bridge';
 import type { UpdaterState } from './types/updater';
+import {
+  applyAccentColorToDocument,
+  applyThemeToDocument,
+  DEFAULT_ACCENT_HEX,
+  normalizeHexColor,
+} from './utils/accentTheme';
 import {
   type ConflictResolutionAction,
   executeManualSyncBack,
@@ -185,6 +192,12 @@ export default function App() {
   const [activeOverlayMode, setActiveOverlayMode] =
     useState<OverlayModeVariant | null>(null);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
+  const [systemAccentHex, setSystemAccentHex] = useState<string>(DEFAULT_ACCENT_HEX);
+  const [systemPrefersLight, setSystemPrefersLight] = useState<boolean>(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-color-scheme: light)').matches
+      : false
+  );
   const [libraryDisplayPrefs, setLibraryDisplayPrefs] = useState<
     Record<'library' | 'apps', ViewDisplayPreference>
   >(readViewDisplayPrefs);
@@ -414,6 +427,58 @@ export default function App() {
       document.documentElement.classList.remove('siena-transparent-overlay');
     };
   }, [isStandaloneOverlay]);
+
+  useEffect(() => {
+    let active = true;
+    void themeAdapter.getSystemAccentColor().then((resolved) => {
+      if (!active || !resolved) return;
+      setSystemAccentHex(normalizeHexColor(resolved) ?? DEFAULT_ACCENT_HEX);
+    });
+
+    const unsubscribe = themeAdapter.onSystemAccentColorChanged((hex) => {
+      if (!active) return;
+      setSystemAccentHex(normalizeHexColor(hex) ?? DEFAULT_ACCENT_HEX);
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (
+      typeof window === 'undefined' ||
+      typeof window.matchMedia !== 'function'
+    ) {
+      return;
+    }
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: light)');
+    setSystemPrefersLight(mediaQuery.matches);
+    const handleChange = (event: MediaQueryListEvent) => {
+      setSystemPrefersLight(event.matches);
+    };
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, []);
+
+  useEffect(() => {
+    const resolvedTheme = applyThemeToDocument(
+      settings.themeMode,
+      systemPrefersLight
+    );
+    const targetHex =
+      settings.accentColorMode === 'system'
+        ? systemAccentHex
+        : settings.customAccentHex;
+    applyAccentColorToDocument(targetHex, resolvedTheme);
+  }, [
+    settings.themeMode,
+    systemPrefersLight,
+    settings.accentColorMode,
+    settings.customAccentHex,
+    systemAccentHex,
+  ]);
 
   // Automatically fetch icons for added programs that do not yet have a cover
   useEffect(() => {
@@ -2125,6 +2190,7 @@ export default function App() {
         rows={settings.directOverlayRows}
         tileSize={settings.directOverlayTileSize}
         showLabels={settings.directOverlayShowLabels}
+        iconFrameMode={settings.iconFrameMode}
         sortOrder={settings.librarySort}
         isStandaloneOverlay={true}
         onLaunchItem={handleDoubleClickGame}
@@ -2141,6 +2207,7 @@ export default function App() {
         leftCategoryIds={settings.overlayLeftCategoryIds}
         rightCategoryIds={settings.overlayRightCategoryIds}
         builtInCategoryCovers={settings.builtInCategoryCovers}
+        iconFrameMode={settings.iconFrameMode}
         sortOrder={settings.librarySort}
         isStandaloneOverlay={true}
         onLaunchItem={handleDoubleClickGame}
@@ -2150,7 +2217,7 @@ export default function App() {
   }
 
   return (
-    <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#0B0D12] text-[#F1F5F9] select-none">
+    <div className="h-screen w-screen overflow-hidden flex flex-col bg-[var(--siena-bg)] text-[var(--siena-text)] select-none">
       <TitleBar
         onWindowAction={handleWindowAction}
         updaterState={updaterState}
@@ -2181,6 +2248,8 @@ export default function App() {
               sortOrder={settings.librarySort}
               displayMode={libraryDisplayPrefs.library.mode}
               showIconLabels={libraryDisplayPrefs.library.showLabels}
+              iconFrameMode={settings.iconFrameMode}
+              iconSize={settings.libraryIconSize}
               searchInputRef={searchInputRef}
               isLoading={isLoading}
               onSearchChange={setSearchQuery}
@@ -2223,6 +2292,8 @@ export default function App() {
               sortOrder={settings.librarySort}
               displayMode={libraryDisplayPrefs.apps.mode}
               showIconLabels={libraryDisplayPrefs.apps.showLabels}
+              iconFrameMode={settings.iconFrameMode}
+              iconSize={settings.libraryIconSize}
               searchInputRef={searchInputRef}
               isLoading={isLoading}
               onSearchChange={setSearchQuery}
@@ -2300,6 +2371,8 @@ export default function App() {
               sortOrder={settings.librarySort}
               displayMode={settings.categoryDisplayMode}
               showIconLabels={settings.categoryIconsShowLabels}
+              iconFrameMode={settings.iconFrameMode}
+              iconSize={settings.libraryIconSize}
               searchInputRef={searchInputRef}
               isLoading={isLoading}
               onSearchChange={setSearchQuery}
@@ -2364,6 +2437,7 @@ export default function App() {
           {activeView === 'settings' && (
             <SettingsView
               settings={settings}
+              systemAccentHex={systemAccentHex}
               categories={categories}
               items={games}
               updaterState={updaterState}
@@ -2580,6 +2654,7 @@ export default function App() {
           leftCategoryIds={settings.overlayLeftCategoryIds}
           rightCategoryIds={settings.overlayRightCategoryIds}
           builtInCategoryCovers={settings.builtInCategoryCovers}
+          iconFrameMode={settings.iconFrameMode}
           sortOrder={settings.librarySort}
           isStandaloneOverlay={false}
           onLaunchItem={handleDoubleClickGame}
@@ -2601,6 +2676,7 @@ export default function App() {
           rows={settings.directOverlayRows}
           tileSize={settings.directOverlayTileSize}
           showLabels={settings.directOverlayShowLabels}
+          iconFrameMode={settings.iconFrameMode}
           sortOrder={settings.librarySort}
           isStandaloneOverlay={false}
           onLaunchItem={handleDoubleClickGame}

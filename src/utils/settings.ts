@@ -1,14 +1,23 @@
 import type {
+  AccentColorMode,
   AppSettings,
+  AppThemeMode,
   BackupLimitOption,
   CategoryDisplayMode,
   DirectOverlayPlacement,
   DirectOverlaySearchPosition,
   DirectOverlaySourceType,
   GameProject,
+  IconFrameMode,
   LibrarySortOrder,
+  SavedAccentSwatch,
   StartupViewOption,
 } from '../types/bridge';
+import {
+  DEFAULT_ACCENT_HEX,
+  DEFAULT_SAVED_ACCENT_SWATCHES,
+  normalizeHexColor,
+} from './accentTheme';
 import {
   BUILTIN_APPS_CATEGORY_ID,
   BUILTIN_GAMES_CATEGORY_ID,
@@ -47,10 +56,30 @@ export const ALLOWED_CATEGORY_DISPLAY_MODES: readonly CategoryDisplayMode[] = [
   'icons',
 ] as const;
 
+export const ALLOWED_ICON_FRAME_MODES: readonly IconFrameMode[] = [
+  'ambient_poster',
+  'obsidian_badge',
+] as const;
+
+export const ALLOWED_ACCENT_COLOR_MODES: readonly AccentColorMode[] = [
+  'system',
+  'custom',
+] as const;
+
+export const ALLOWED_THEME_MODES: readonly AppThemeMode[] = [
+  'system',
+  'dark',
+  'light',
+] as const;
+
 export const DIRECT_OVERLAY_GRID_MAX = 12;
 export const DIRECT_OVERLAY_TILE_SIZE_MIN = 56;
 export const DIRECT_OVERLAY_TILE_SIZE_MAX = 144;
 export const DIRECT_OVERLAY_TILE_SIZE_DEFAULT = 96;
+
+export const LIBRARY_ICON_SIZE_MIN = 64;
+export const LIBRARY_ICON_SIZE_MAX = 144;
+export const LIBRARY_ICON_SIZE_DEFAULT = 96;
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   defaultStorageRootDir: 'D:\\Games\\ProjectSiena',
@@ -81,6 +110,14 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   directOverlayShowLabels: true,
   categoryDisplayMode: 'cards',
   categoryIconsShowLabels: true,
+  iconFrameMode: 'ambient_poster',
+  libraryIconSize: LIBRARY_ICON_SIZE_DEFAULT,
+  themeMode: 'dark',
+  accentColorMode: 'custom',
+  customAccentHex: DEFAULT_ACCENT_HEX,
+  savedAccentSwatches: DEFAULT_SAVED_ACCENT_SWATCHES.map((swatch) => ({
+    ...swatch,
+  })),
 };
 
 function normalizeBoundedInt(
@@ -118,6 +155,38 @@ function normalizeCoverDataUrl(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
   return trimmed.length > 0 ? trimmed : null;
+}
+
+function normalizeSavedAccentSwatches(
+  rawList: unknown
+): SavedAccentSwatch[] {
+  if (!Array.isArray(rawList)) {
+    return DEFAULT_SAVED_ACCENT_SWATCHES.map((swatch) => ({ ...swatch }));
+  }
+
+  const seenHexes = new Set<string>();
+  const cleaned: SavedAccentSwatch[] = [];
+
+  for (const item of rawList) {
+    if (!item || typeof item !== 'object') continue;
+    const candidate = item as Partial<SavedAccentSwatch>;
+    const normalizedHex = normalizeHexColor(candidate.hex);
+    if (!normalizedHex || seenHexes.has(normalizedHex)) continue;
+    seenHexes.add(normalizedHex);
+
+    const id =
+      typeof candidate.id === 'string' && candidate.id.trim().length > 0
+        ? candidate.id.trim()
+        : `swatch-${normalizedHex.slice(1).toLowerCase()}`;
+    const name =
+      typeof candidate.name === 'string' && candidate.name.trim().length > 0
+        ? candidate.name.trim()
+        : undefined;
+
+    cleaned.push(name ? { id, hex: normalizedHex, name } : { id, hex: normalizedHex });
+  }
+
+  return cleaned;
 }
 
 export function normalizeAppSettings(
@@ -234,6 +303,33 @@ export function normalizeAppSettings(
     ? (raw?.categoryDisplayMode as CategoryDisplayMode)
     : DEFAULT_APP_SETTINGS.categoryDisplayMode;
   const categoryIconsShowLabels = raw?.categoryIconsShowLabels !== false;
+  const iconFrameMode = ALLOWED_ICON_FRAME_MODES.includes(
+    raw?.iconFrameMode as IconFrameMode
+  )
+    ? (raw?.iconFrameMode as IconFrameMode)
+    : DEFAULT_APP_SETTINGS.iconFrameMode;
+  const libraryIconSize = normalizeBoundedInt(
+    raw?.libraryIconSize,
+    LIBRARY_ICON_SIZE_MIN,
+    LIBRARY_ICON_SIZE_MAX,
+    DEFAULT_APP_SETTINGS.libraryIconSize
+  );
+  const themeMode = ALLOWED_THEME_MODES.includes(
+    raw?.themeMode as AppThemeMode
+  )
+    ? (raw?.themeMode as AppThemeMode)
+    : DEFAULT_APP_SETTINGS.themeMode;
+  const accentColorMode = ALLOWED_ACCENT_COLOR_MODES.includes(
+    raw?.accentColorMode as AccentColorMode
+  )
+    ? (raw?.accentColorMode as AccentColorMode)
+    : DEFAULT_APP_SETTINGS.accentColorMode;
+  const customAccentHex =
+    normalizeHexColor(raw?.customAccentHex) ??
+    DEFAULT_APP_SETTINGS.customAccentHex;
+  const savedAccentSwatches = normalizeSavedAccentSwatches(
+    raw?.savedAccentSwatches
+  );
 
   return {
     defaultStorageRootDir: dir,
@@ -261,6 +357,12 @@ export function normalizeAppSettings(
     directOverlayShowLabels,
     categoryDisplayMode,
     categoryIconsShowLabels,
+    iconFrameMode,
+    libraryIconSize,
+    themeMode,
+    accentColorMode,
+    customAccentHex,
+    savedAccentSwatches,
   };
 }
 

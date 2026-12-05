@@ -1,6 +1,7 @@
 import type { CoverLookupBridge } from './covers';
 import type { DesktopDialogBridge } from './dialogs';
 import type { OverlayBridge } from './overlay';
+import type { DesktopThemeBridge } from './theme';
 
 export type UpdaterStatus =
   | 'idle'
@@ -33,6 +34,8 @@ export interface SienaDesktopBridge {
   covers?: CoverLookupBridge;
   dialogs?: DesktopDialogBridge;
   overlay?: OverlayBridge;
+  theme?: DesktopThemeBridge;
+  getPathForFile?: (file: File) => string;
 }
 
 declare global {
