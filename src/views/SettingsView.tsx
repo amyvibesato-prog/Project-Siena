@@ -1468,17 +1468,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 className="w-4 h-4 text-[var(--siena-accent)]"
                 aria-hidden="true"
               />
-              <span>Стиль іконок програм</span>
+              <span>Стиль іконок</span>
             </div>
             <p className="mt-1 text-[12px] text-[var(--siena-text-muted)]">
               Застосовується до швидкої панелі ярликів та режиму іконок у
-              бібліотеці
+              бібліотеці (для ігор, програм і категорій)
             </p>
           </div>
 
           <div
             role="radiogroup"
-            aria-label="Стиль іконок програм"
+            aria-label="Стиль іконок"
             data-testid="settings-icon-frame-mode-group"
             className="inline-flex flex-wrap items-center self-start p-1 rounded-full bg-[var(--siena-surface-inset)] border border-[var(--siena-border)] gap-1"
           >

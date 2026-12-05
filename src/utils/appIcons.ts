@@ -864,16 +864,14 @@ export interface AppIconFramePresentation {
 }
 
 /**
- * Computes square (1:1) icon-tile framing presentation for a library item.
- * Only app items (`itemType === 'app'`) opt into `obsidian_badge` 1.84x center zoom,
- * leaving full-bleed 2:3 game box art untouched.
+ * Computes square (1:1) icon-tile framing presentation for any library item
+ * (both games and apps) in icon-grid and quick-overlay views.
  */
 export function getAppIconFramePresentation(
   item: Pick<GameProject, 'itemType' | 'coverDataUrl'>,
   iconFrameMode: IconFrameMode = 'ambient_poster'
 ): AppIconFramePresentation {
-  const isObsidianBadge =
-    iconFrameMode === 'obsidian_badge' && item.itemType === 'app';
+  const isObsidianBadge = iconFrameMode === 'obsidian_badge';
   const hasCover = Boolean(item.coverDataUrl && item.coverDataUrl.trim());
   return {
     isObsidianBadge,

@@ -106,7 +106,7 @@ test('composeSimpleIconPosterSvgDataUrl builds a centered 400x600 obsidian SVG d
   assert.equal(composeSimpleIconPosterSvgDataUrl('<svg></svg>', '#E5A93C'), null);
 });
 
-test('getAppIconFramePresentation zooms only app tiles with covers when obsidian_badge is active', () => {
+test('getAppIconFramePresentation applies obsidian_badge to both app and game tiles', () => {
   assert.deepEqual(
     getAppIconFramePresentation(
       { itemType: 'app', coverDataUrl: 'data:image/png;base64,AAA' },
@@ -115,7 +115,7 @@ test('getAppIconFramePresentation zooms only app tiles with covers when obsidian
     { isObsidianBadge: true, useZoomCrop: true }
   );
 
-  // Apps without custom cover still use clean obsidian backdrop styling without zoom
+  // Items without custom cover still use clean obsidian backdrop styling without zoom
   assert.deepEqual(
     getAppIconFramePresentation(
       { itemType: 'app', coverDataUrl: null },
@@ -124,13 +124,13 @@ test('getAppIconFramePresentation zooms only app tiles with covers when obsidian
     { isObsidianBadge: true, useZoomCrop: false }
   );
 
-  // Games must NEVER zoom-crop full-bleed 2:3 box art regardless of mode
+  // Games also use obsidian_badge framing in square icon/overlay tiles
   assert.deepEqual(
     getAppIconFramePresentation(
       { itemType: 'game', coverDataUrl: 'data:image/jpeg;base64,GAME' },
       'obsidian_badge'
     ),
-    { isObsidianBadge: false, useZoomCrop: false }
+    { isObsidianBadge: true, useZoomCrop: true }
   );
 
   // Ambient poster keeps original 3-layer poster uncropped
