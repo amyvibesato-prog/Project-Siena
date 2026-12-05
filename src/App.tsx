@@ -1655,6 +1655,15 @@ export default function App() {
           }
         }
 
+        let extractedRawIcon: string | null = payload.extractedIconDataUrl ?? null;
+        if (!extractedRawIcon && payload.launchTarget.trim() && window.sienaDesktop?.covers?.extractAppIcon) {
+          try {
+            extractedRawIcon = await window.sienaDesktop.covers.extractAppIcon(payload.launchTarget.trim());
+          } catch {
+            // Ignore
+          }
+        }
+
         const nowIso = new Date().toISOString();
         const id = `${itemType}-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`;
         const newItem: GameProject = {
@@ -1664,7 +1673,7 @@ export default function App() {
           itemType,
           categoryId,
           coverDataUrl,
-          iconDataUrl: payload.extractedIconDataUrl ?? null,
+          iconDataUrl: extractedRawIcon,
           gameSaveDir: '',
           saveFileName: '',
           storageRootDir: settings.defaultStorageRootDir,
@@ -2299,6 +2308,14 @@ export default function App() {
     };
   }, []);
 
+  const handleOpenEditGame = useCallback((item: GameProject) => {
+    setIslandExpanded(false);
+    setFormEditingItemId(item.id);
+    setFormItemType(item.itemType === 'app' ? 'app' : 'game');
+    setFormPrefillDraft(null);
+    setFormModalMode('edit');
+  }, []);
+
   const handleCloseOverlay = useCallback(() => {
     if (isStandaloneOverlay) {
       if (window.sienaDesktop?.overlay?.closeOverlay) {
@@ -2663,6 +2680,7 @@ export default function App() {
                 setConfirmDialog({ type: 'batch_delete_games', ids })
               }
               onDoubleClickGame={handleDoubleClickGame}
+              onEditGame={handleOpenEditGame}
               onOpenAddGame={() => {
                 setIslandExpanded(false);
                 setFormEditingItemId(null);
@@ -2724,6 +2742,7 @@ export default function App() {
                 setConfirmDialog({ type: 'batch_delete_games', ids })
               }
               onDoubleClickGame={handleDoubleClickGame}
+              onEditGame={handleOpenEditGame}
               onOpenAddGame={() => {
                 setIslandExpanded(false);
                 setFormEditingItemId(null);
@@ -2820,6 +2839,7 @@ export default function App() {
                 setConfirmDialog({ type: 'batch_delete_games', ids })
               }
               onDoubleClickGame={handleDoubleClickGame}
+              onEditGame={handleOpenEditGame}
               onOpenAddGame={() => {
                 setIslandExpanded(false);
                 setFormEditingItemId(null);
@@ -3010,6 +3030,7 @@ export default function App() {
         initialGame={formModalMode === 'edit' ? formEditingItem : null}
         prefillDraft={formPrefillDraft}
         categories={categories}
+        existingProjects={games}
         defaultCategoryId={
           isInsideCategoryView && activeCategory ? activeCategory.id : null
         }

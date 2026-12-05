@@ -55,6 +55,7 @@ interface GameFormModalProps {
   initialGame: GameProject | null;
   prefillDraft?: GameFormPrefillDraft | null;
   categories?: CustomCategory[];
+  existingProjects?: GameProject[];
   defaultCategoryId?: string | null;
   defaultStorageRootDir?: string;
   onClose: () => void;
@@ -120,6 +121,7 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
   initialGame,
   prefillDraft = null,
   categories = [],
+  existingProjects = [],
   defaultCategoryId = null,
   defaultStorageRootDir = DEFAULT_STORAGE_ROOT,
   onClose,
@@ -155,6 +157,9 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
   const [isSearchingCovers, setIsSearchingCovers] = useState(false);
   const [coverLookupEmpty, setCoverLookupEmpty] = useState(false);
   const [isExtractingIcon, setIsExtractingIcon] = useState(false);
+  const [pickFromProjectTarget, setPickFromProjectTarget] = useState<
+    'cover' | 'icon' | null
+  >(null);
   const iconFileInputRef = useRef<HTMLInputElement | null>(null);
   const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
   const [isShortcutDragOver, setIsShortcutDragOver] = useState(false);
@@ -1038,6 +1043,16 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                   <span>Завантажити файл</span>
                 </button>
 
+                {existingProjects.some((p) => p.coverDataUrl || p.iconDataUrl) && (
+                  <button
+                    type="button"
+                    onClick={() => setPickFromProjectTarget('cover')}
+                    className="w-full px-3 py-1.5 rounded-lg bg-[var(--siena-surface-2)] hover:bg-[var(--siena-surface-2-hover)] border border-[var(--siena-border)] text-[11.5px] font-medium text-[var(--siena-text-secondary)] inline-flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <span>З іншого проєкту</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   data-testid="auto-fetch-cover-btn"
@@ -1248,6 +1263,74 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                       {isExtractingIcon ? '...' : 'З ярлика'}
                     </button>
                   </div>
+                  {existingProjects.some((p) => p.iconDataUrl || p.coverDataUrl) && (
+                    <button
+                      type="button"
+                      onClick={() => setPickFromProjectTarget('icon')}
+                      className="w-full px-2.5 py-1 rounded-lg bg-[var(--siena-surface-2)] hover:bg-[var(--siena-surface-2-hover)] border border-[var(--siena-border)] text-[11px] text-[var(--siena-text-secondary)] transition-colors"
+                    >
+                      Обрати з іншого проєкту
+                    </button>
+                  )}
+
+                  {pickFromProjectTarget && (
+                    <div className="mt-1 p-2 rounded-xl bg-[var(--siena-surface-inset)] border border-[var(--siena-border-strong)] max-h-[200px] overflow-y-auto flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between text-[11px] font-medium text-[var(--siena-text-muted)]">
+                        <span>
+                          {pickFromProjectTarget === 'icon'
+                            ? 'Оберіть іконку з проєкту:'
+                            : 'Оберіть обкладинку з проєкту:'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setPickFromProjectTarget(null)}
+                          className="text-[var(--siena-text-muted)] hover:text-[var(--siena-text)]"
+                        >
+                          Закрити
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {existingProjects
+                          .filter((p) =>
+                            pickFromProjectTarget === 'icon'
+                              ? Boolean(p.iconDataUrl || p.coverDataUrl)
+                              : Boolean(p.coverDataUrl || p.iconDataUrl)
+                          )
+                          .map((p) => {
+                            const src =
+                              pickFromProjectTarget === 'icon'
+                                ? p.iconDataUrl || p.coverDataUrl
+                                : p.coverDataUrl || p.iconDataUrl;
+                            if (!src) return null;
+                            return (
+                              <button
+                                key={p.id}
+                                type="button"
+                                title={p.name}
+                                onClick={() => {
+                                  if (pickFromProjectTarget === 'icon') {
+                                    updateField('iconDataUrl', src);
+                                  } else {
+                                    updateField('coverDataUrl', src);
+                                  }
+                                  setPickFromProjectTarget(null);
+                                }}
+                                className="flex flex-col items-center gap-1 p-1 rounded-lg bg-[var(--siena-surface-2)] hover:bg-[var(--siena-hover-overlay)] border border-[var(--siena-border)] hover:border-[var(--siena-accent)] transition-colors"
+                              >
+                                <img
+                                  src={src}
+                                  alt={p.name}
+                                  className="w-10 h-10 rounded object-cover"
+                                />
+                                <span className="text-[10px] text-[var(--siena-text-secondary)] truncate w-full text-center">
+                                  {p.name}
+                                </span>
+                              </button>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {coverError && (

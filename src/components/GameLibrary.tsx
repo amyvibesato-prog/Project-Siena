@@ -85,6 +85,7 @@ interface GameLibraryProps {
   onBatchExtractIcons?: (ids: string[]) => void;
   onBatchDeleteGames?: (ids: string[]) => void;
   onDoubleClickGame: (game: GameProject) => void;
+  onEditGame?: (game: GameProject) => void;
   onOpenAddGame: () => void;
   onBatchRelocateShortcuts?: () => void;
   isRelocatingShortcuts?: boolean;
@@ -127,6 +128,7 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
   onBatchExtractIcons,
   onBatchDeleteGames,
   onDoubleClickGame,
+  onEditGame,
   onOpenAddGame,
   onBatchRelocateShortcuts,
   isRelocatingShortcuts = false,
@@ -773,6 +775,7 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
                 iconFrameMode={iconFrameMode}
                 onSelect={handleCardSelect}
                 onDoubleClick={onDoubleClickGame}
+                onEdit={onEditGame}
               />
             ))}
           </div>

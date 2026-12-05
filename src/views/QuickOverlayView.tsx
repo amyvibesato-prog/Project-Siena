@@ -45,6 +45,9 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
 }) => {
   const [cursorDx, setCursorDx] = useState(0);
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
+  const [wrappedPosterIds, setWrappedPosterIds] = useState<Set<string>>(
+    () => new Set()
+  );
 
   const leftCategories = useMemo(
     () =>
@@ -405,10 +408,8 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
                 );
                 const shouldZoomInnerPoster =
                   iconFrame.useZoomCrop ||
-                  (iconFrame.isBorderless &&
-                    !dedicatedIcon &&
-                    item.itemType === 'app' &&
-                    Boolean(item.coverDataUrl));
+                  ((iconFrame.isBorderless || iconFrame.isObsidianBadge) &&
+                    wrappedPosterIds.has(item.id));
                 return (
                   <button
                     key={item.id}
@@ -437,7 +438,7 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
                           : 'rounded-2xl'
                       } overflow-hidden transition-all duration-150 group-hover:scale-105 ${
                         iconFrame.isBorderless
-                          ? `bg-transparent shadow-none ring-0 ${
+                          ? `bg-transparent shadow-[0_14px_34px_rgba(0,0,0,0.65)] ring-0 ${
                               item.isMissing
                                 ? 'ring-2 ring-rose-500/75'
                                 : 'group-focus-visible:ring-2 group-focus-visible:ring-[var(--siena-accent)]'
@@ -460,6 +461,18 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
                           src={tileImageSrc}
                           alt={item.name}
                           referrerPolicy="no-referrer"
+                          onLoad={(e) => {
+                            const img = e.currentTarget;
+                            const wrapped =
+                              (img.naturalWidth === 400 &&
+                                img.naturalHeight === 600) ||
+                              tileImageSrc.startsWith('data:image/svg+xml');
+                            if (wrapped && !wrappedPosterIds.has(item.id)) {
+                              setWrappedPosterIds((prev) =>
+                                new Set(prev).add(item.id)
+                              );
+                            }
+                          }}
                           className={`w-full h-full object-cover object-center ${
                             shouldZoomInnerPoster
                               ? 'scale-[1.84] origin-center'

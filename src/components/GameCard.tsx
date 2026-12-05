@@ -25,6 +25,7 @@ interface GameCardProps {
     modifiers?: { ctrlKey: boolean; shiftKey: boolean }
   ) => void;
   onDoubleClick: (game: GameProject) => void;
+  onEdit?: (game: GameProject) => void;
 }
 
 export const GameCard: React.FC<GameCardProps> = ({
@@ -37,8 +38,10 @@ export const GameCard: React.FC<GameCardProps> = ({
   iconFrameMode = 'ambient_poster',
   onSelect,
   onDoubleClick,
+  onEdit,
 }) => {
   const [imgFailed, setImgFailed] = useState(false);
+  const [isWrapped400x600, setIsWrapped400x600] = useState(false);
 
   const isApp = game.itemType === 'app';
   const isLauncherOnly = isApp || game.saveBridgeEnabled === false;
@@ -105,15 +108,15 @@ export const GameCard: React.FC<GameCardProps> = ({
     );
     const shouldZoomInnerPoster =
       iconFrame.useZoomCrop ||
-      (iconFrame.isBorderless && !dedicatedIcon && isApp && hasCustomCover);
+      ((iconFrame.isBorderless || iconFrame.isObsidianBadge) && isWrapped400x600);
     const iconBoxBorderClass = iconFrame.isBorderless
       ? isMissing
         ? isSelected
-          ? 'ring-2 ring-red-500'
-          : 'ring-2 ring-red-500/80 group-hover:-translate-y-0.5'
+          ? 'ring-2 ring-red-500 shadow-[0_10px_26px_rgba(0,0,0,0.45)]'
+          : 'ring-2 ring-red-500/80 shadow-[0_10px_26px_rgba(0,0,0,0.45)] group-hover:-translate-y-0.5'
         : isSelected
-          ? 'ring-2 ring-[var(--siena-accent)]'
-          : 'group-hover:-translate-y-0.5'
+          ? 'ring-2 ring-[var(--siena-accent)] shadow-[0_10px_26px_rgba(0,0,0,0.45)]'
+          : 'shadow-[0_10px_26px_rgba(0,0,0,0.45)] group-hover:-translate-y-0.5'
       : iconFrame.isObsidianBadge
         ? isMissing
           ? isSelected
@@ -134,6 +137,12 @@ export const GameCard: React.FC<GameCardProps> = ({
           })
         }
         onDoubleClick={() => onDoubleClick(game)}
+        onContextMenu={(e) => {
+          if (onEdit) {
+            e.preventDefault();
+            onEdit(game);
+          }
+        }}
         aria-pressed={isSelected}
         aria-label={game.name}
         title={game.name}
@@ -163,6 +172,13 @@ export const GameCard: React.FC<GameCardProps> = ({
             <img
               src={iconSrc}
               alt={game.name}
+              onLoad={(e) => {
+                const img = e.currentTarget;
+                const wrapped =
+                  (img.naturalWidth === 400 && img.naturalHeight === 600) ||
+                  iconSrc.startsWith('data:image/svg+xml');
+                setIsWrapped400x600(wrapped);
+              }}
               onError={() => setImgFailed(true)}
               draggable={false}
               className={`w-full h-full object-cover object-center transition-transform duration-200 ${
@@ -235,6 +251,12 @@ export const GameCard: React.FC<GameCardProps> = ({
         })
       }
       onDoubleClick={() => onDoubleClick(game)}
+      onContextMenu={(e) => {
+        if (onEdit) {
+          e.preventDefault();
+          onEdit(game);
+        }
+      }}
       aria-pressed={isSelected}
       aria-label={game.name}
       data-game-card-id={game.id}

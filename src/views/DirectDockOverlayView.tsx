@@ -101,6 +101,9 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
   onClose,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [wrappedPosterIds, setWrappedPosterIds] = useState<Set<string>>(
+    () => new Set()
+  );
   const [viewportSize, setViewportSize] = useState(() => ({
     width: typeof window !== 'undefined' ? window.innerWidth : 1440,
     height: typeof window !== 'undefined' ? window.innerHeight : 900,
@@ -756,7 +759,8 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
     );
     const shouldZoomInnerPoster =
       iconFrame.useZoomCrop ||
-      (iconFrame.isBorderless && !dedicatedIcon && item.itemType === 'app' && Boolean(item.coverDataUrl));
+      ((iconFrame.isBorderless || iconFrame.isObsidianBadge) &&
+        wrappedPosterIds.has(item.id));
     const tileFallbackIconPx = iconFrame.isObsidianBadge
       ? obsidianFallbackIconPx
       : fallbackIconPx;
@@ -807,7 +811,7 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
               }}
               className={`relative ${tileBoxRadiusClass} overflow-hidden transition-shadow duration-150 ${
                 iconFrame.isBorderless
-                  ? `bg-transparent shadow-none ring-0 ${
+                  ? `bg-transparent shadow-[0_14px_34px_rgba(0,0,0,0.65)] ring-0 ${
                       item.isMissing
                         ? 'ring-2 ring-rose-500/75'
                         : 'group-focus-visible:ring-2 group-focus-visible:ring-[var(--siena-accent)]'
@@ -829,6 +833,15 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
                   alt={item.name}
                   referrerPolicy="no-referrer"
                   draggable={false}
+                  onLoad={(e) => {
+                    const img = e.currentTarget;
+                    const wrapped =
+                      (img.naturalWidth === 400 && img.naturalHeight === 600) ||
+                      tileImageSrc.startsWith('data:image/svg+xml');
+                    if (wrapped && !wrappedPosterIds.has(item.id)) {
+                      setWrappedPosterIds((prev) => new Set(prev).add(item.id));
+                    }
+                  }}
                   className={`w-full h-full object-cover object-center ${
                     shouldZoomInnerPoster ? 'scale-[1.84] origin-center' : ''
                   } ${item.isMissing ? 'opacity-50 grayscale-[40%]' : ''}`}
