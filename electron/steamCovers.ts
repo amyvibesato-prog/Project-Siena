@@ -269,3 +269,69 @@ export async function extractNativeAppIcon(
 
   return null;
 }
+
+export async function searchWebIcons(query: string): Promise<CoverCandidate[]> {
+  const trimmed = query.trim();
+  if (!trimmed) return [];
+
+  const searchUrl = `https://www.bing.com/images/async?q=${encodeURIComponent(
+    trimmed
+  )}&first=0&count=15&qft=+filterui:aspect-square`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6000);
+  let html = '';
+  try {
+    const res = await fetch(searchUrl, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        Accept: 'text/html,application/xhtml+xml',
+      },
+    });
+    if (!res.ok) return [];
+    html = await res.text();
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const urls: string[] = [];
+  const seen = new Set<string>();
+  const murlRegex = /murl&quot;:&quot;(https?:\/\/[^&"]+)&quot;/gi;
+  let match: RegExpExecArray | null;
+  while ((match = murlRegex.exec(html)) !== null && urls.length < 10) {
+    const rawUrl = match[1].replace(/\\u002f/gi, '/');
+    if (!seen.has(rawUrl) && /\.(png|jpg|jpeg|webp|ico)(\?|$)/i.test(rawUrl)) {
+      seen.add(rawUrl);
+      urls.push(rawUrl);
+    }
+  }
+  if (urls.length === 0) {
+    const plainRegex = /"murl":"(https?:\/\/[^"]+)"/gi;
+    while ((match = plainRegex.exec(html)) !== null && urls.length < 10) {
+      const rawUrl = match[1].replace(/\\u002f/gi, '/');
+      if (!seen.has(rawUrl)) {
+        seen.add(rawUrl);
+        urls.push(rawUrl);
+      }
+    }
+  }
+
+  const settled = await Promise.all(
+    urls.slice(0, 8).map(async (url, idx) => {
+      const dataUrl = await fetchImageAsDataUrl(url);
+      if (!dataUrl || !dataUrl.startsWith('data:image/')) return null;
+      return {
+        id: `web-icon-${idx}-${Date.now()}`,
+        title: trimmed,
+        thumbnailDataUrl: dataUrl,
+        fullCoverUrl: url,
+      } as CoverCandidate;
+    })
+  );
+
+  return settled.filter((item): item is CoverCandidate => item !== null).slice(0, 6);
+}

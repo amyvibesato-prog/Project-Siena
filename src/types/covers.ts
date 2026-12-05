@@ -10,6 +10,7 @@ export interface CoverLookupBridge {
   searchCovers: (query: string) => Promise<CoverCandidate[]>;
   resolveCoverDataUrl: (candidate: CoverCandidate) => Promise<string | null>;
   extractAppIcon?: (launchTarget: string) => Promise<string | null>;
+  searchWebIcons?: (query: string) => Promise<CoverCandidate[]>;
   searchAppIcons?: (
     query: string,
     launchTarget?: string

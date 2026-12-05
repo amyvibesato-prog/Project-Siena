@@ -109,6 +109,8 @@ const covers: CoverLookupBridge = {
     ipcRenderer.invoke('covers:resolve', candidate),
   extractAppIcon: (launchTarget: string) =>
     ipcRenderer.invoke('covers:extractAppIcon', launchTarget),
+  searchWebIcons: (query: string) =>
+    ipcRenderer.invoke('covers:searchIcons', query),
 };
 
 const overlayMeta = parseOverlayParams();

@@ -33,6 +33,7 @@ import {
   extractNativeAppIcon,
   resolveSteamCoverDataUrl,
   searchSteamCovers,
+  searchWebIcons,
 } from './steamCovers';
 import { loadWindowState, saveWindowState } from './windowState';
 
@@ -668,6 +669,9 @@ function registerIpcHandlers(): void {
   );
   ipcMain.handle('covers:extractAppIcon', (_e, launchTarget: string) =>
     extractNativeAppIcon(launchTarget)
+  );
+  ipcMain.handle('covers:searchIcons', (_e, query: string) =>
+    searchWebIcons(query)
   );
 
   // Overlay IPC

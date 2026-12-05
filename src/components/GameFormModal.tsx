@@ -157,6 +157,10 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
   const [isSearchingCovers, setIsSearchingCovers] = useState(false);
   const [coverLookupEmpty, setCoverLookupEmpty] = useState(false);
   const [isExtractingIcon, setIsExtractingIcon] = useState(false);
+  const [showIconSearch, setShowIconSearch] = useState(false);
+  const [iconSearchQuery, setIconSearchQuery] = useState('');
+  const [iconSearchResults, setIconSearchResults] = useState<CoverCandidate[]>([]);
+  const [isSearchingWebIcons, setIsSearchingWebIcons] = useState(false);
   const [pickFromProjectTarget, setPickFromProjectTarget] = useState<
     'cover' | 'icon' | null
   >(null);
@@ -1271,6 +1275,147 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                     >
                       Обрати з іншого проєкту
                     </button>
+                  )}
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={isExtractingIcon}
+                      onClick={() => {
+                        void (async () => {
+                          const picked = await dialogAdapter.pickLaunchTarget();
+                          if (!picked) return;
+                          setIsExtractingIcon(true);
+                          try {
+                            const rawNative =
+                              window.sienaDesktop?.covers?.extractAppIcon
+                                ? await window.sienaDesktop.covers.extractAppIcon(
+                                    picked
+                                  )
+                                : null;
+                            const resolved =
+                              rawNative ||
+                              (await appIconLookupAdapter.autoResolveAppIcon(
+                                picked,
+                                values.name || 'app'
+                              ));
+                            if (resolved) {
+                              updateField('iconDataUrl', resolved);
+                              onToast?.('Іконку витягнуто з файлу', 'success');
+                            } else {
+                              onToast?.(
+                                'Не вдалося витягти іконку з вибраного файлу',
+                                'warning'
+                              );
+                            }
+                          } finally {
+                            setIsExtractingIcon(false);
+                          }
+                        })();
+                      }}
+                      className="flex-1 px-2.5 py-1 rounded-lg bg-[var(--siena-surface-2)] hover:bg-[var(--siena-surface-2-hover)] disabled:opacity-45 border border-[var(--siena-border)] text-[11px] text-[var(--siena-text-secondary)] transition-colors"
+                    >
+                      Витягти з .exe
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextOpen = !showIconSearch;
+                        setShowIconSearch(nextOpen);
+                        if (nextOpen && !iconSearchQuery.trim()) {
+                          const baseName = values.name.trim();
+                          const defaultQuery = baseName
+                            ? `${baseName} ${isAppMode ? 'app icon png' : 'game icon png'}`
+                            : '';
+                          setIconSearchQuery(defaultQuery);
+                        }
+                      }}
+                      className="flex-1 px-2.5 py-1 rounded-lg bg-[rgba(var(--siena-accent-rgb),0.1)] hover:bg-[rgba(var(--siena-accent-rgb),0.18)] border border-[rgba(var(--siena-accent-rgb),0.35)] text-[11px] font-medium text-[var(--siena-accent-text)] transition-colors"
+                    >
+                      Пошук іконки
+                    </button>
+                  </div>
+
+                  {showIconSearch && (
+                    <div className="mt-1 p-2 rounded-xl bg-[var(--siena-surface-inset)] border border-[var(--siena-border-strong)] flex flex-col gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={iconSearchQuery}
+                          onChange={(e) => setIconSearchQuery(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              void (async () => {
+                                const q = iconSearchQuery.trim();
+                                if (!q || isSearchingWebIcons) return;
+                                setIsSearchingWebIcons(true);
+                                try {
+                                  const webResults = window.sienaDesktop?.covers?.searchWebIcons
+                                    ? await window.sienaDesktop.covers.searchWebIcons(q)
+                                    : await appIconLookupAdapter.searchAppIcons(q);
+                                  setIconSearchResults(webResults);
+                                  if (webResults.length === 0) {
+                                    onToast?.('Іконок за цим запитом не знайдено', 'info');
+                                  }
+                                } finally {
+                                  setIsSearchingWebIcons(false);
+                                }
+                              })();
+                            }
+                          }}
+                          placeholder="Назва + icon png..."
+                          className="flex-1 min-w-0 bg-[var(--siena-surface)] border border-[var(--siena-border)] focus:border-[var(--siena-accent)] rounded-lg px-2 py-1 text-[11.5px] text-[var(--siena-text)] focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          disabled={isSearchingWebIcons || !iconSearchQuery.trim()}
+                          onClick={() => {
+                            void (async () => {
+                              const q = iconSearchQuery.trim();
+                              if (!q || isSearchingWebIcons) return;
+                              setIsSearchingWebIcons(true);
+                              try {
+                                const webResults = window.sienaDesktop?.covers?.searchWebIcons
+                                  ? await window.sienaDesktop.covers.searchWebIcons(q)
+                                  : await appIconLookupAdapter.searchAppIcons(q);
+                                setIconSearchResults(webResults);
+                                if (webResults.length === 0) {
+                                  onToast?.('Іконок за цим запитом не знайдено', 'info');
+                                }
+                              } finally {
+                                setIsSearchingWebIcons(false);
+                              }
+                            })();
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-[var(--siena-accent)] text-[var(--siena-accent-contrast)] text-[11px] font-semibold disabled:opacity-45"
+                        >
+                          {isSearchingWebIcons ? '...' : 'Шукати'}
+                        </button>
+                      </div>
+
+                      {iconSearchResults.length > 0 && (
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {iconSearchResults.map((cand) => (
+                            <button
+                              key={cand.id}
+                              type="button"
+                              onClick={() => {
+                                updateField('iconDataUrl', cand.thumbnailDataUrl);
+                                setShowIconSearch(false);
+                              }}
+                              className="aspect-square rounded-lg overflow-hidden bg-[var(--siena-surface-2)] border border-[var(--siena-border)] hover:border-[var(--siena-accent)] transition-colors"
+                            >
+                              <img
+                                src={cand.thumbnailDataUrl}
+                                alt={cand.title}
+                                className="w-full h-full object-cover"
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   )}
 
                   {pickFromProjectTarget && (

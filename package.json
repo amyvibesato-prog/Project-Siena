@@ -3,7 +3,7 @@
   "productName": "Project Siena",
   "description": "Офлайн-лаунчер і міст профілів збережень для ігор та програм на Windows.",
   "private": true,
-  "version": "1.2.4",
+  "version": "1.3.0",
   "author": "Krilovskiy",
   "type": "module",
   "main": "dist-electron/main.cjs",
