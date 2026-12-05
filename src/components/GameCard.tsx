@@ -109,9 +109,11 @@ export const GameCard: React.FC<GameCardProps> = ({
       },
       iconFrameMode
     );
-    const shouldZoomInnerPoster =
-      iconFrame.useZoomCrop ||
-      ((iconFrame.isBorderless || iconFrame.isObsidianBadge) && isWrapped400x600);
+    const shouldZoomInnerPoster = isWrapped400x600 && (iconFrame.isBorderless || iconFrame.isObsidianBadge);
+    const shouldRenderDynamicAmbient =
+      iconFrameMode === 'ambient_poster' && !isWrapped400x600;
+    const shouldRenderObsidianInset =
+      iconFrame.isObsidianBadge && !isWrapped400x600;
     const iconBoxBorderClass = iconFrame.isBorderless
       ? isMissing
         ? isSelected
@@ -172,26 +174,75 @@ export const GameCard: React.FC<GameCardProps> = ({
           } overflow-hidden transition-all duration-150 ${iconBoxBorderClass}`}
         >
           {hasIconImage ? (
-            <img
-              src={iconSrc}
-              alt={game.name}
-              onLoad={(e) => {
-                setIsWrapped400x600(
-                  isWrappedIconPoster(e.currentTarget, iconSrc)
-                );
-              }}
-              onError={() => setImgFailed(true)}
-              draggable={false}
-              className={`w-full h-full object-cover object-center transition-transform duration-200 ${
-                shouldZoomInnerPoster
-                  ? isMissing
-                    ? 'scale-[1.84] origin-center brightness-40 grayscale-[50%]'
-                    : 'scale-[1.84] origin-center group-hover:scale-[1.91]'
-                  : isMissing
-                    ? 'brightness-40 grayscale-[50%]'
-                    : 'group-hover:scale-[1.04]'
-              }`}
-            />
+            shouldRenderDynamicAmbient ? (
+              <div className="relative w-full h-full flex items-center justify-center bg-[#0D1017]">
+                <img
+                  src={iconSrc}
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                  className="pointer-events-none absolute inset-0 w-full h-full object-cover scale-125 blur-xl opacity-55"
+                />
+                <div className="relative z-10 w-[64%] h-[64%] rounded-[22%] bg-[#121723]/90 ring-1 ring-white/[0.14] shadow-[0_8px_20px_rgba(0,0,0,0.55)] p-[10%] flex items-center justify-center overflow-hidden">
+                  <img
+                    src={iconSrc}
+                    alt={game.name}
+                    onLoad={(e) => {
+                      setIsWrapped400x600(
+                        isWrappedIconPoster(e.currentTarget, iconSrc)
+                      );
+                    }}
+                    onError={() => setImgFailed(true)}
+                    draggable={false}
+                    className={`w-full h-full object-cover rounded-[18%] transition-transform duration-200 ${
+                      isMissing
+                        ? 'brightness-40 grayscale-[50%]'
+                        : 'group-hover:scale-[1.04]'
+                    }`}
+                  />
+                </div>
+              </div>
+            ) : shouldRenderObsidianInset ? (
+              <div className="w-full h-full p-[16%] flex items-center justify-center bg-[#121723]">
+                <img
+                  src={iconSrc}
+                  alt={game.name}
+                  onLoad={(e) => {
+                    setIsWrapped400x600(
+                      isWrappedIconPoster(e.currentTarget, iconSrc)
+                    );
+                  }}
+                  onError={() => setImgFailed(true)}
+                  draggable={false}
+                  className={`w-full h-full object-cover rounded-[18%] transition-transform duration-200 ${
+                    isMissing
+                      ? 'brightness-40 grayscale-[50%]'
+                      : 'group-hover:scale-[1.04]'
+                  }`}
+                />
+              </div>
+            ) : (
+              <img
+                src={iconSrc}
+                alt={game.name}
+                onLoad={(e) => {
+                  setIsWrapped400x600(
+                    isWrappedIconPoster(e.currentTarget, iconSrc)
+                  );
+                }}
+                onError={() => setImgFailed(true)}
+                draggable={false}
+                className={`w-full h-full object-cover object-center transition-transform duration-200 ${
+                  shouldZoomInnerPoster
+                    ? isMissing
+                      ? 'scale-[1.84] origin-center brightness-40 grayscale-[50%]'
+                      : 'scale-[1.84] origin-center group-hover:scale-[1.91]'
+                    : isMissing
+                      ? 'brightness-40 grayscale-[50%]'
+                      : 'group-hover:scale-[1.04]'
+                }`}
+              />
+            )
           ) : (
             <div
               className={`w-full h-full flex items-center justify-center transition-transform duration-200 ${

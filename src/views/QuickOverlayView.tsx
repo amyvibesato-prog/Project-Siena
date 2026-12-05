@@ -409,10 +409,14 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
                   { itemType: item.itemType, coverDataUrl: tileImageSrc },
                   iconFrameMode
                 );
+                const isWrapped = wrappedPosterIds.has(item.id);
                 const shouldZoomInnerPoster =
-                  iconFrame.useZoomCrop ||
-                  ((iconFrame.isBorderless || iconFrame.isObsidianBadge) &&
-                    wrappedPosterIds.has(item.id));
+                  isWrapped &&
+                  (iconFrame.isBorderless || iconFrame.isObsidianBadge);
+                const shouldRenderDynamicAmbient =
+                  iconFrameMode === 'ambient_poster' && !isWrapped;
+                const shouldRenderObsidianInset =
+                  iconFrame.isObsidianBadge && !isWrapped;
                 return (
                   <button
                     key={item.id}
@@ -460,29 +464,88 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
                       }`}
                     >
                       {tileImageSrc ? (
-                        <img
-                          src={tileImageSrc}
-                          alt={item.name}
-                          referrerPolicy="no-referrer"
-                          onLoad={(e) => {
-                            if (
-                              isWrappedIconPoster(
-                                e.currentTarget,
-                                tileImageSrc
-                              ) &&
-                              !wrappedPosterIds.has(item.id)
-                            ) {
-                              setWrappedPosterIds((prev) =>
-                                new Set(prev).add(item.id)
-                              );
-                            }
-                          }}
-                          className={`w-full h-full object-cover object-center ${
-                            shouldZoomInnerPoster
-                              ? 'scale-[1.84] origin-center'
-                              : ''
-                          } ${item.isMissing ? 'opacity-50 grayscale-[40%]' : ''}`}
-                        />
+                        shouldRenderDynamicAmbient ? (
+                          <div className="relative w-full h-full flex items-center justify-center bg-[#0D1017]">
+                            <img
+                              src={tileImageSrc}
+                              alt=""
+                              aria-hidden="true"
+                              draggable={false}
+                              className="pointer-events-none absolute inset-0 w-full h-full object-cover scale-125 blur-xl opacity-55"
+                            />
+                            <div className="relative z-10 w-[64%] h-[64%] rounded-[22%] bg-[#121723]/90 ring-1 ring-white/[0.14] shadow-[0_8px_20px_rgba(0,0,0,0.55)] p-[10%] flex items-center justify-center overflow-hidden">
+                              <img
+                                src={tileImageSrc}
+                                alt={item.name}
+                                referrerPolicy="no-referrer"
+                                onLoad={(e) => {
+                                  if (
+                                    isWrappedIconPoster(
+                                      e.currentTarget,
+                                      tileImageSrc
+                                    ) &&
+                                    !wrappedPosterIds.has(item.id)
+                                  ) {
+                                    setWrappedPosterIds((prev) =>
+                                      new Set(prev).add(item.id)
+                                    );
+                                  }
+                                }}
+                                className={`w-full h-full object-cover rounded-[18%] ${
+                                  item.isMissing ? 'opacity-50 grayscale-[40%]' : ''
+                                }`}
+                              />
+                            </div>
+                          </div>
+                        ) : shouldRenderObsidianInset ? (
+                          <div className="w-full h-full p-[16%] flex items-center justify-center bg-[#121723]">
+                            <img
+                              src={tileImageSrc}
+                              alt={item.name}
+                              referrerPolicy="no-referrer"
+                              onLoad={(e) => {
+                                if (
+                                  isWrappedIconPoster(
+                                    e.currentTarget,
+                                    tileImageSrc
+                                  ) &&
+                                  !wrappedPosterIds.has(item.id)
+                                ) {
+                                  setWrappedPosterIds((prev) =>
+                                    new Set(prev).add(item.id)
+                                  );
+                                }
+                              }}
+                              className={`w-full h-full object-cover rounded-[18%] ${
+                                item.isMissing ? 'opacity-50 grayscale-[40%]' : ''
+                              }`}
+                            />
+                          </div>
+                        ) : (
+                          <img
+                            src={tileImageSrc}
+                            alt={item.name}
+                            referrerPolicy="no-referrer"
+                            onLoad={(e) => {
+                              if (
+                                isWrappedIconPoster(
+                                  e.currentTarget,
+                                  tileImageSrc
+                                ) &&
+                                !wrappedPosterIds.has(item.id)
+                              ) {
+                                setWrappedPosterIds((prev) =>
+                                  new Set(prev).add(item.id)
+                                );
+                              }
+                            }}
+                            className={`w-full h-full object-cover object-center ${
+                              shouldZoomInnerPoster
+                                ? 'scale-[1.84] origin-center'
+                                : ''
+                            } ${item.isMissing ? 'opacity-50 grayscale-[40%]' : ''}`}
+                          />
+                        )
                       ) : (
                         <div
                           className={`w-full h-full flex items-center justify-center ${
