@@ -29,7 +29,7 @@ interface QuickOverlayViewProps {
   sortOrder?: LibrarySortOrder;
   backdropMode?: OverlayBackdropMode;
   isStandaloneOverlay?: boolean;
-  onLaunchItem: (item: GameProject) => void;
+  onLaunchItem: (item: GameProject) => Promise<void> | void;
   onClose: () => void;
 }
 
@@ -423,8 +423,9 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
                     type="button"
                     data-testid={`overlay-tile-${item.id}`}
                     onClick={() => {
-                      onLaunchItem(item);
-                      onClose();
+                      void Promise.resolve(onLaunchItem(item)).finally(() => {
+                        onClose();
+                      });
                     }}
                     style={{
                       animationDelay: `${Math.min(index, 12) * 28}ms`,

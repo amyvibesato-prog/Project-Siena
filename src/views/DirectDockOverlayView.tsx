@@ -47,7 +47,7 @@ interface DirectDockOverlayViewProps {
   sortOrder?: LibrarySortOrder;
   backdropMode?: OverlayBackdropMode;
   isStandaloneOverlay?: boolean;
-  onLaunchItem: (item: GameProject) => void;
+  onLaunchItem: (item: GameProject) => Promise<void> | void;
   onClose: () => void;
 }
 
@@ -555,8 +555,9 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
   const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && searchResults.length > 0) {
       e.preventDefault();
-      onLaunchItem(searchResults[0]);
-      onClose();
+      void Promise.resolve(onLaunchItem(searchResults[0])).finally(() => {
+        onClose();
+      });
     }
   };
 
@@ -790,8 +791,9 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
           aria-label={item.name}
           title={showLabels ? undefined : item.name}
           onClick={() => {
-            onLaunchItem(item);
-            onClose();
+            void Promise.resolve(onLaunchItem(item)).finally(() => {
+              onClose();
+            });
           }}
           style={{ willChange: 'transform', width: `${clampedTileSize}px` }}
           className="group focus-visible:outline-none block"

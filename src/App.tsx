@@ -1453,7 +1453,7 @@ export default function App() {
   );
 
   const handleDoubleClickGame = useCallback(
-    (item: GameProject) => {
+    async (item: GameProject): Promise<void> => {
       const isApp = item.itemType === 'app';
       if (isApp) {
         setSelectedAppId(item.id);
@@ -1476,7 +1476,7 @@ export default function App() {
         return;
       }
       if (isApp || item.saveBridgeEnabled === false) {
-        void runDirectLauncherLaunch(item);
+        await runDirectLauncherLaunch(item);
         return;
       }
       const gameProfiles = profilesByGameId[item.id] ?? [];
@@ -1491,7 +1491,7 @@ export default function App() {
         pushToast('Спочатку створіть профіль збереження для цієї гри', 'warning');
         return;
       }
-      void runSwapAndLaunch(item, targetProfile);
+      await runSwapAndLaunch(item, targetProfile);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
