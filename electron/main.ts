@@ -79,6 +79,8 @@ let registeredOverlayAccelerator: string | null = null;
 let registeredDirectOverlayAccelerator: string | null = null;
 let currentOverlayVariant: OverlayModeVariant = 'vertical_line';
 let currentOverlayCategoryId: string | null = null;
+let isOverlayVisible = false;
+let isOverlayReady = false;
 let currentOverlayBackdropSnapshot: string | null = null;
 
 let updaterState: UpdaterState = {
@@ -154,13 +156,117 @@ function toElectronAccelerator(codeCombo: string): string | null {
   return mapped.join('+');
 }
 
-function closeOverlayWindow(): void {
+function shouldKeepOverlayPrewarmed(): boolean {
+  if (isQuitting) return false;
+  const settings = store.getSettings();
+  if (settings.overlayPrewarmEnabled === false) return false;
+  if (settings.overlayEnabled || settings.directOverlayEnabled) return true;
+  if (
+    settings.builtInCategoryShortcuts?.games ||
+    settings.builtInCategoryShortcuts?.apps
+  ) {
+    return true;
+  }
+  return store.listCategories().some((c) => Boolean(c.shortcut));
+}
+
+function closeOverlayWindow(forceDestroy: boolean = false): void {
+  if (!forceDestroy && shouldKeepOverlayPrewarmed() && overlayWindow && !overlayWindow.isDestroyed()) {
+    overlayWindow.hide();
+    isOverlayVisible = false;
+    currentOverlayBackdropSnapshot = null;
+    return;
+  }
   if (overlayWindow && !overlayWindow.isDestroyed()) {
     overlayWindow.close();
   }
   overlayWindow = null;
+  isOverlayVisible = false;
+  isOverlayReady = false;
   currentOverlayCategoryId = null;
   currentOverlayBackdropSnapshot = null;
+}
+
+function createOverlayBrowserWindow(
+  bounds: { x: number; y: number; width: number; height: number },
+  query: string,
+  showOnReady: boolean
+): BrowserWindow {
+  isOverlayReady = false;
+  const win = new BrowserWindow({
+    x: bounds.x,
+    y: bounds.y,
+    width: bounds.width,
+    height: Math.max(200, bounds.height - 1),
+    title: '',
+    type: 'toolbar',
+    frame: false,
+    thickFrame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    hasShadow: false,
+    autoHideMenuBar: true,
+    show: false,
+    webPreferences: {
+      preload: getPreloadPath(),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  });
+
+  win.setMenu(null);
+  win.removeMenu();
+  win.setAlwaysOnTop(true, 'screen-saver');
+  void win.loadURL(getRendererUrl(query));
+
+  win.once('ready-to-show', () => {
+    isOverlayReady = true;
+    if (showOnReady && overlayWindow === win && !win.isDestroyed()) {
+      win.show();
+      win.focus();
+      isOverlayVisible = true;
+    }
+  });
+
+  win.on('closed', () => {
+    if (overlayWindow === win) {
+      overlayWindow = null;
+      isOverlayVisible = false;
+      isOverlayReady = false;
+      currentOverlayCategoryId = null;
+      currentOverlayBackdropSnapshot = null;
+    }
+  });
+
+  return win;
+}
+
+function ensurePrewarmedOverlayWindow(): void {
+  if (!shouldKeepOverlayPrewarmed()) return;
+  if (overlayWindow && !overlayWindow.isDestroyed()) return;
+  const cursorPoint = screen.getCursorScreenPoint();
+  const display = screen.getDisplayNearestPoint(cursorPoint);
+  overlayWindow = createOverlayBrowserWindow(
+    display.bounds,
+    '?mode=overlay&variant=vertical',
+    false
+  );
+}
+
+function syncOverlayPrewarmState(): void {
+  if (shouldKeepOverlayPrewarmed()) {
+    ensurePrewarmedOverlayWindow();
+  } else if (overlayWindow && !overlayWindow.isDestroyed() && !isOverlayVisible) {
+    closeOverlayWindow(true);
+  }
 }
 
 async function captureDisplayBackdrop(
@@ -189,7 +295,7 @@ async function toggleOverlayWindow(
   variant: OverlayModeVariant,
   categoryIdOverride: string | null = null
 ): Promise<void> {
-  if (overlayWindow && !overlayWindow.isDestroyed()) {
+  if (overlayWindow && !overlayWindow.isDestroyed() && isOverlayVisible) {
     if (
       currentOverlayVariant === variant &&
       currentOverlayCategoryId === categoryIdOverride
@@ -197,7 +303,6 @@ async function toggleOverlayWindow(
       closeOverlayWindow();
       return;
     }
-    closeOverlayWindow();
   }
 
   currentOverlayVariant = variant;
@@ -212,58 +317,35 @@ async function toggleOverlayWindow(
       ? await captureDisplayBackdrop(display.id, width, height)
       : null;
 
-  overlayWindow = new BrowserWindow({
-    x,
-    y,
-    width,
-    height: Math.max(200, height - 1),
-    title: '',
-    type: 'toolbar',
-    frame: false,
-    thickFrame: false,
-    transparent: true,
-    backgroundColor: '#00000000',
-    alwaysOnTop: true,
-    skipTaskbar: true,
-    resizable: false,
-    movable: false,
-    minimizable: false,
-    maximizable: false,
-    fullscreenable: false,
-    hasShadow: false,
-    autoHideMenuBar: true,
-    show: false,
-    webPreferences: {
-      preload: getPreloadPath(),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: false,
-    },
-  });
+  if (overlayWindow && !overlayWindow.isDestroyed() && isOverlayReady) {
+    overlayWindow.setBounds({
+      x,
+      y,
+      width,
+      height: Math.max(200, height - 1),
+    });
+    overlayWindow.setAlwaysOnTop(true, 'screen-saver');
+    overlayWindow.webContents.send('overlay:activate', {
+      variant,
+      categoryId: categoryIdOverride,
+    });
+    overlayWindow.show();
+    overlayWindow.focus();
+    isOverlayVisible = true;
+    return;
+  }
 
-  overlayWindow.setMenu(null);
-  overlayWindow.removeMenu();
-  overlayWindow.setAlwaysOnTop(true, 'screen-saver');
+  if (overlayWindow && !overlayWindow.isDestroyed()) {
+    closeOverlayWindow(true);
+  }
+
   const query =
     variant === 'direct_dock'
       ? categoryIdOverride
         ? `?mode=overlay&variant=direct&categoryId=${encodeURIComponent(categoryIdOverride)}`
         : '?mode=overlay&variant=direct'
       : '?mode=overlay&variant=vertical';
-  void overlayWindow.loadURL(getRendererUrl(query));
-
-  overlayWindow.once('ready-to-show', () => {
-    if (overlayWindow && !overlayWindow.isDestroyed()) {
-      overlayWindow.show();
-      overlayWindow.focus();
-    }
-  });
-
-  overlayWindow.on('closed', () => {
-    overlayWindow = null;
-    currentOverlayCategoryId = null;
-    currentOverlayBackdropSnapshot = null;
-  });
+  overlayWindow = createOverlayBrowserWindow({ x, y, width, height }, query, true);
 }
 
 function registerOverlayShortcut(
@@ -600,11 +682,13 @@ function registerIpcHandlers(): void {
   ipcMain.handle('bridge:saveCategory', (_e, category: CustomCategory) => {
     const saved = store.saveCategory(category);
     syncCategoryShortcuts();
+    syncOverlayPrewarmState();
     return saved;
   });
   ipcMain.handle('bridge:deleteCategory', (_e, categoryId: string) => {
     store.deleteCategory(categoryId);
     syncCategoryShortcuts();
+    syncOverlayPrewarmState();
   });
   ipcMain.handle('bridge:listProfiles', (_e, gameId: string) =>
     store.listProfiles(gameId)
@@ -619,6 +703,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle('bridge:saveSettings', (_e, settings: AppSettings) => {
     const saved = store.saveSettings(settings);
     syncAllOverlayShortcutsFromSettings();
+    syncOverlayPrewarmState();
     syncLaunchAtStartupSetting();
     return saved;
   });
@@ -806,7 +891,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle('updater:install', () => {
     if (!app.isPackaged) return;
     isQuitting = true;
-    closeOverlayWindow();
+    closeOverlayWindow(true);
     globalShortcut.unregisterAll();
     autoUpdater.quitAndInstall(false, true);
   });
@@ -831,12 +916,16 @@ if (!gotSingleLock) {
     createMainWindow();
     setupTray();
     syncAllOverlayShortcutsFromSettings();
+    setTimeout(() => {
+      ensurePrewarmedOverlayWindow();
+    }, 1500);
     syncLaunchAtStartupSetting();
     setupAutoUpdater();
   });
 
   app.on('before-quit', () => {
     isQuitting = true;
+    closeOverlayWindow(true);
     globalShortcut.unregisterAll();
   });
 

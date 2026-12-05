@@ -1,5 +1,10 @@
 import type { OverlayModeVariant } from './bridge';
 
+export interface OverlayActivatePayload {
+  variant: OverlayModeVariant;
+  categoryId: string | null;
+}
+
 export interface OverlayBridge {
   isOverlayWindow: boolean;
   overlayVariant?: OverlayModeVariant;
@@ -10,5 +15,8 @@ export interface OverlayBridge {
     shortcut: string,
     enabled: boolean
   ) => Promise<void>;
+  onActivateOverlay?: (
+    listener: (payload: OverlayActivatePayload) => void
+  ) => () => void;
   onNavigateCategory?: (listener: (targetId: string) => void) => () => void;
 }

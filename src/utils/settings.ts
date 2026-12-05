@@ -93,6 +93,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   launchAtStartup: false,
   devModeEnabled: false,
   overlayEnabled: false,
+  overlayPrewarmEnabled: true,
   overlayShortcut: DEFAULT_OVERLAY_SHORTCUT,
   overlayBackdropMode: 'transparent',
   overlayLeftCategoryIds: [BUILTIN_GAMES_CATEGORY_ID],
@@ -236,6 +237,7 @@ export function normalizeAppSettings(
   const launchAtStartup = raw?.launchAtStartup === true;
   const devModeEnabled = raw?.devModeEnabled === true;
   const overlayEnabled = raw?.overlayEnabled === true;
+  const overlayPrewarmEnabled = raw?.overlayPrewarmEnabled !== false;
   const overlayShortcut = normalizeOverlayShortcut(
     raw?.overlayShortcut,
     DEFAULT_OVERLAY_SHORTCUT
@@ -365,6 +367,7 @@ export function normalizeAppSettings(
     launchAtStartup,
     devModeEnabled,
     overlayEnabled,
+    overlayPrewarmEnabled,
     overlayShortcut,
     overlayBackdropMode,
     overlayLeftCategoryIds,

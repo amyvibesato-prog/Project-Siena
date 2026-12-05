@@ -92,6 +92,7 @@ export type OverlaySettingsPatch = Partial<
     AppSettings,
     | 'launchAtStartup'
     | 'overlayEnabled'
+    | 'overlayPrewarmEnabled'
     | 'overlayShortcut'
     | 'overlayBackdropMode'
     | 'overlayLeftCategoryIds'
@@ -3168,6 +3169,43 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     );
                   })}
                 </div>
+              </div>
+
+              {/* Pre-warmed Overlay Toggle */}
+              <div className="pt-3 mt-3 border-t border-[var(--siena-border-subtle)] flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-[12.5px] font-medium text-[var(--siena-text)]">
+                    Миттєвий відгук оверлею (тримати в пам’яті)
+                  </div>
+                  <p className="text-[11px] text-[var(--siena-text-muted)]">
+                    Тримає приховане вікно оверлею прогрітим (~100 МБ ОЗП, 0% CPU у простої) для миттєвого показу. Вимкніть для економії оперативної пам’яті.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={settings.overlayPrewarmEnabled !== false}
+                  data-testid="overlay-prewarm-toggle"
+                  onClick={() =>
+                    void onUpdateOverlaySettings?.({
+                      overlayPrewarmEnabled: settings.overlayPrewarmEnabled === false,
+                    })
+                  }
+                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--siena-accent)] ${
+                    settings.overlayPrewarmEnabled !== false
+                      ? 'bg-[var(--siena-accent)]'
+                      : 'bg-[var(--siena-surface-2)]'
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition duration-200 ${
+                      settings.overlayPrewarmEnabled !== false
+                        ? 'translate-x-4'
+                        : 'translate-x-0'
+                    }`}
+                  />
+                </button>
               </div>
             </div>
 

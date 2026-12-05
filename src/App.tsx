@@ -196,11 +196,13 @@ export default function App() {
   const [islandExpanded, setIslandExpanded] = useState(false);
   const [standaloneOverlayVariant, setStandaloneOverlayVariant] =
     useState<OverlayModeVariant | null>(detectStandaloneOverlayVariant);
-  const standaloneDirectCategoryId = useMemo(() => {
+  const [standaloneDirectCategoryId, setStandaloneDirectCategoryId] = useState<
+    string | null
+  >(() => {
     if (typeof window === 'undefined') return null;
     const raw = new URLSearchParams(window.location.search).get('categoryId');
     return raw && raw.trim() ? raw.trim() : null;
-  }, []);
+  });
   const isStandaloneOverlay = standaloneOverlayVariant !== null;
   const [activeOverlayMode, setActiveOverlayMode] =
     useState<OverlayModeVariant | null>(null);
@@ -283,6 +285,25 @@ export default function App() {
     ]);
     setBackups(nextBackups);
     setLogs(nextLogs);
+  }, []);
+
+  const loadOverlayLibraryData = useCallback(async (activeSettings: AppSettings) => {
+    const [loadedGames, loadedCategories] = await Promise.all([
+      bridgeAdapter.listGames(),
+      bridgeAdapter.listCategories(),
+    ]);
+    const sortedGames = sortGames(
+      loadedGames.filter((item) => item.itemType !== 'app'),
+      activeSettings.librarySort
+    );
+    const sortedApps = sortGames(
+      loadedGames.filter((item) => item.itemType === 'app'),
+      activeSettings.librarySort
+    );
+    setGames(
+      sortGames([...sortedGames, ...sortedApps], activeSettings.librarySort)
+    );
+    setCategories(loadedCategories);
   }, []);
 
   const loadAllLibraryData = useCallback(async (activeSettings: AppSettings) => {
@@ -380,6 +401,11 @@ export default function App() {
         setSettings(loadedSettings);
         setActiveView(loadedSettings.startupView);
 
+        if (isStandaloneOverlay) {
+          await loadOverlayLibraryData(loadedSettings);
+          return;
+        }
+
         // Automatically remove leftover demo items when Testing Mode is disabled
         if (!loadedSettings.devModeEnabled) {
           await bridgeAdapter.clearDemoProjects();
@@ -431,7 +457,37 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [applyLibrarySnapshot, loadAllLibraryData, pushToast]);
+  }, [
+    isStandaloneOverlay,
+    applyLibrarySnapshot,
+    loadOverlayLibraryData,
+    loadAllLibraryData,
+    pushToast,
+  ]);
+
+  // Pre-warmed standalone overlay activation listener
+  useEffect(() => {
+    if (!isStandaloneOverlay) return;
+    const unsubscribe = window.sienaDesktop?.overlay?.onActivateOverlay?.(
+      (payload) => {
+        setStandaloneOverlayVariant(payload.variant);
+        setStandaloneDirectCategoryId(payload.categoryId ?? null);
+        setIsLoading(false);
+        void (async () => {
+          try {
+            const freshSettings = await bridgeAdapter.getSettings();
+            setSettings(freshSettings);
+            await loadOverlayLibraryData(freshSettings);
+          } catch {
+            // Keep cached items if refresh fails
+          }
+        })();
+      }
+    );
+    return () => {
+      unsubscribe?.();
+    };
+  }, [isStandaloneOverlay, loadOverlayLibraryData]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -1488,7 +1544,11 @@ export default function App() {
         await runDirectLauncherLaunch(item);
         return;
       }
-      const gameProfiles = profilesByGameId[item.id] ?? [];
+      let gameProfiles = profilesByGameId[item.id];
+      if (!gameProfiles) {
+        gameProfiles = await bridgeAdapter.listProfiles(item.id);
+        setProfilesByGameId((prev) => ({ ...prev, [item.id]: gameProfiles! }));
+      }
       const preferredId =
         selectedProfileByGame[item.id] ??
         item.activeProfileId ??

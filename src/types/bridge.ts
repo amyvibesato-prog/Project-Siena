@@ -148,6 +148,7 @@ export interface AppSettings {
   launchAtStartup: boolean;
   devModeEnabled: boolean;
   overlayEnabled: boolean;
+  overlayPrewarmEnabled?: boolean;
   overlayShortcut: string;
   overlayBackdropMode: OverlayBackdropMode;
   overlayLeftCategoryIds: string[];

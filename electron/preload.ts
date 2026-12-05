@@ -13,7 +13,7 @@ import type {
 } from '../src/types/bridge';
 import type { CoverCandidate, CoverLookupBridge } from '../src/types/covers';
 import type { DesktopDialogBridge } from '../src/types/dialogs';
-import type { OverlayBridge } from '../src/types/overlay';
+import type { OverlayActivatePayload, OverlayBridge } from '../src/types/overlay';
 import type { DesktopThemeBridge } from '../src/types/theme';
 import type {
   SienaDesktopBridge,
@@ -125,6 +125,18 @@ const overlay: OverlayBridge = {
     ipcRenderer.invoke('overlay:updateShortcut', shortcut, enabled),
   updateDirectOverlayShortcut: (shortcut: string, enabled: boolean) =>
     ipcRenderer.invoke('overlay:updateDirectShortcut', shortcut, enabled),
+  onActivateOverlay: (listener: (payload: OverlayActivatePayload) => void) => {
+    const handler = (
+      _event: Electron.IpcRendererEvent,
+      payload: OverlayActivatePayload
+    ) => {
+      listener(payload);
+    };
+    ipcRenderer.on('overlay:activate', handler);
+    return () => {
+      ipcRenderer.removeListener('overlay:activate', handler);
+    };
+  },
   onNavigateCategory: (listener: (targetId: string) => void) => {
     const handler = (_event: Electron.IpcRendererEvent, targetId: string) => {
       listener(targetId);
