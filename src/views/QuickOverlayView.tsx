@@ -393,14 +393,22 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
               className="my-auto max-w-4xl w-full py-6 px-4 flex flex-wrap items-center justify-center gap-6"
             >
               {activeCategory.items.map((item, index) => {
-                const tileImageSrc =
-                  (typeof item.iconDataUrl === 'string' &&
-                    item.iconDataUrl.trim()) ||
-                  item.coverDataUrl;
+                const dedicatedIcon =
+                  typeof item.iconDataUrl === 'string' &&
+                  item.iconDataUrl.trim()
+                    ? item.iconDataUrl.trim()
+                    : null;
+                const tileImageSrc = dedicatedIcon || item.coverDataUrl;
                 const iconFrame = getAppIconFramePresentation(
                   { itemType: item.itemType, coverDataUrl: tileImageSrc },
                   iconFrameMode
                 );
+                const shouldZoomInnerPoster =
+                  iconFrame.useZoomCrop ||
+                  (iconFrame.isBorderless &&
+                    !dedicatedIcon &&
+                    item.itemType === 'app' &&
+                    Boolean(item.coverDataUrl));
                 return (
                   <button
                     key={item.id}
@@ -452,12 +460,8 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
                           src={tileImageSrc}
                           alt={item.name}
                           referrerPolicy="no-referrer"
-                          className={`w-full h-full ${
-                            iconFrame.isBorderless
-                              ? 'object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.5)]'
-                              : 'object-cover object-center'
-                          } ${
-                            iconFrame.useZoomCrop
+                          className={`w-full h-full object-cover object-center ${
+                            shouldZoomInnerPoster
                               ? 'scale-[1.84] origin-center'
                               : ''
                           } ${item.isMissing ? 'opacity-50 grayscale-[40%]' : ''}`}

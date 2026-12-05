@@ -1880,10 +1880,19 @@ export default function App() {
       const updatedMap = new Map<string, GameProject>();
       const nowIso = new Date().toISOString();
       for (const item of targets) {
-        const resolved = await appIconLookupAdapter.autoResolveAppIcon(
-          item.launchTarget,
-          item.name
-        );
+        const rawNative =
+          item.launchTarget.trim() &&
+          window.sienaDesktop?.covers?.extractAppIcon
+            ? await window.sienaDesktop.covers.extractAppIcon(
+                item.launchTarget.trim()
+              )
+            : null;
+        const resolved =
+          rawNative ||
+          (await appIconLookupAdapter.autoResolveAppIcon(
+            item.launchTarget,
+            item.name
+          ));
         if (resolved) {
           const saved = await bridgeAdapter.saveGame({
             ...item,

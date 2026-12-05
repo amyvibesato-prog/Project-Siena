@@ -103,6 +103,9 @@ export const GameCard: React.FC<GameCardProps> = ({
       },
       iconFrameMode
     );
+    const shouldZoomInnerPoster =
+      iconFrame.useZoomCrop ||
+      (iconFrame.isBorderless && !dedicatedIcon && isApp && hasCustomCover);
     const iconBoxBorderClass = iconFrame.isBorderless
       ? isMissing
         ? isSelected
@@ -150,7 +153,7 @@ export const GameCard: React.FC<GameCardProps> = ({
           }
           className={`relative w-full aspect-square ${
             iconFrame.isBorderless
-              ? 'rounded-none bg-transparent'
+              ? 'rounded-2xl bg-transparent'
               : iconFrame.isObsidianBadge
                 ? 'rounded-[21.5%] bg-[#121723]'
                 : 'rounded-2xl bg-[var(--siena-surface)]'
@@ -162,12 +165,8 @@ export const GameCard: React.FC<GameCardProps> = ({
               alt={game.name}
               onError={() => setImgFailed(true)}
               draggable={false}
-              className={`w-full h-full ${
-                iconFrame.isBorderless
-                  ? 'object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)]'
-                  : 'object-cover object-center'
-              } transition-transform duration-200 ${
-                iconFrame.useZoomCrop
+              className={`w-full h-full object-cover object-center transition-transform duration-200 ${
+                shouldZoomInnerPoster
                   ? isMissing
                     ? 'scale-[1.84] origin-center brightness-40 grayscale-[50%]'
                     : 'scale-[1.84] origin-center group-hover:scale-[1.91]'

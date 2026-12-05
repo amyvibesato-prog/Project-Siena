@@ -1219,10 +1219,19 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                         void (async () => {
                           setIsExtractingIcon(true);
                           try {
-                            const resolved = await appIconLookupAdapter.autoResolveAppIcon(
-                              values.launchTarget,
-                              values.name || 'app'
-                            );
+                            const rawNative =
+                              values.launchTarget.trim() &&
+                              window.sienaDesktop?.covers?.extractAppIcon
+                                ? await window.sienaDesktop.covers.extractAppIcon(
+                                    values.launchTarget.trim()
+                                  )
+                                : null;
+                            const resolved =
+                              rawNative ||
+                              (await appIconLookupAdapter.autoResolveAppIcon(
+                                values.launchTarget,
+                                values.name || 'app'
+                              ));
                             if (resolved) {
                               updateField('iconDataUrl', resolved);
                               onToast?.('Іконку підтягнуто', 'success');

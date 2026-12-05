@@ -745,13 +745,18 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
   }, [searchPosition]);
 
   const renderTile = (item: GameProject, index: number) => {
-    const tileImageSrc =
-      (typeof item.iconDataUrl === 'string' && item.iconDataUrl.trim()) ||
-      item.coverDataUrl;
+    const dedicatedIcon =
+      typeof item.iconDataUrl === 'string' && item.iconDataUrl.trim()
+        ? item.iconDataUrl.trim()
+        : null;
+    const tileImageSrc = dedicatedIcon || item.coverDataUrl;
     const iconFrame = getAppIconFramePresentation(
       { itemType: item.itemType, coverDataUrl: tileImageSrc },
       iconFrameMode
     );
+    const shouldZoomInnerPoster =
+      iconFrame.useZoomCrop ||
+      (iconFrame.isBorderless && !dedicatedIcon && item.itemType === 'app' && Boolean(item.coverDataUrl));
     const tileFallbackIconPx = iconFrame.isObsidianBadge
       ? obsidianFallbackIconPx
       : fallbackIconPx;
@@ -824,12 +829,8 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
                   alt={item.name}
                   referrerPolicy="no-referrer"
                   draggable={false}
-                  className={`w-full h-full ${
-                    iconFrame.isBorderless
-                      ? 'object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.5)]'
-                      : 'object-cover object-center'
-                  } ${
-                    iconFrame.useZoomCrop ? 'scale-[1.84] origin-center' : ''
+                  className={`w-full h-full object-cover object-center ${
+                    shouldZoomInnerPoster ? 'scale-[1.84] origin-center' : ''
                   } ${item.isMissing ? 'opacity-50 grayscale-[40%]' : ''}`}
                 />
               ) : (
