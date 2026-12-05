@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppWindow,
   ArrowLeft,
@@ -7,11 +7,13 @@ import {
   FolderKanban,
   Gamepad2,
   Grid3x3,
+  ImagePlus,
   LayoutGrid,
   Pencil,
   Plus,
   RotateCcw,
   Search,
+  Trash2,
   X,
 } from 'lucide-react';
 import { appIconLookupAdapter } from '../storage/AppIconLookupAdapter';
@@ -62,6 +64,8 @@ interface GameLibraryProps {
   profilesByGameId: Record<string, SaveProfile[]>;
   gameFolderFilesByGameId: Record<string, VirtualSaveFile | null>;
   selectedGameId: string | null;
+  selectedGameIds?: string[];
+  categories?: CustomCategory[];
   searchQuery: string;
   sortOrder: LibrarySortOrder;
   displayMode?: CategoryDisplayMode;
@@ -76,6 +80,10 @@ interface GameLibraryProps {
   onShowIconLabelsChange?: (showLabels: boolean) => void;
   onResetSearch: () => void;
   onSelectGame: (gameId: string) => void;
+  onMultiSelectChange?: (ids: string[]) => void;
+  onBatchAssignCategory?: (ids: string[], categoryId: string | null) => void;
+  onBatchExtractIcons?: (ids: string[]) => void;
+  onBatchDeleteGames?: (ids: string[]) => void;
   onDoubleClickGame: (game: GameProject) => void;
   onOpenAddGame: () => void;
   onBatchRelocateShortcuts?: () => void;
@@ -98,6 +106,8 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
   profilesByGameId,
   gameFolderFilesByGameId,
   selectedGameId,
+  selectedGameIds = [],
+  categories = [],
   searchQuery,
   sortOrder,
   displayMode = 'cards',
@@ -112,6 +122,10 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
   onShowIconLabelsChange,
   onResetSearch,
   onSelectGame,
+  onMultiSelectChange,
+  onBatchAssignCategory,
+  onBatchExtractIcons,
+  onBatchDeleteGames,
   onDoubleClickGame,
   onOpenAddGame,
   onBatchRelocateShortcuts,
@@ -135,6 +149,144 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
   const iconsGridGapClass = resolvedIconSize >= 116 ? 'gap-5' : 'gap-4';
   const [isDragOver, setIsDragOver] = useState(false);
   const dragDepthRef = useRef(0);
+  const anchorIdRef = useRef<string | null>(selectedGameId);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const [marqueeRect, setMarqueeRect] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const [batchCategoryMenuOpen, setBatchCategoryMenuOpen] = useState(false);
+
+  const selectedSet = useMemo(() => {
+    if (selectedGameIds.length > 0) {
+      return new Set(selectedGameIds);
+    }
+    return selectedGameId ? new Set([selectedGameId]) : new Set<string>();
+  }, [selectedGameIds, selectedGameId]);
+
+  const multiSelectedIds = useMemo(
+    () => Array.from(selectedSet),
+    [selectedSet]
+  );
+
+  useEffect(() => {
+    if (selectedGameIds.length <= 1) {
+      setBatchCategoryMenuOpen(false);
+    }
+  }, [selectedGameIds.length]);
+
+  const handleCardSelect = (
+    gameId: string,
+    modifiers?: { ctrlKey: boolean; shiftKey: boolean }
+  ) => {
+    const ctrlKey = Boolean(modifiers?.ctrlKey);
+    const shiftKey = Boolean(modifiers?.shiftKey);
+
+    if (shiftKey && onMultiSelectChange) {
+      const anchor = anchorIdRef.current ?? selectedGameId ?? games[0]?.id;
+      const startIdx = games.findIndex((g) => g.id === anchor);
+      const endIdx = games.findIndex((g) => g.id === gameId);
+      if (startIdx >= 0 && endIdx >= 0) {
+        const [from, to] =
+          startIdx <= endIdx ? [startIdx, endIdx] : [endIdx, startIdx];
+        const rangeIds = games.slice(from, to + 1).map((g) => g.id);
+        if (ctrlKey) {
+          const merged = new Set([...multiSelectedIds, ...rangeIds]);
+          onMultiSelectChange(Array.from(merged));
+        } else {
+          onMultiSelectChange(rangeIds);
+        }
+        onSelectGame(gameId);
+        return;
+      }
+    }
+
+    if (ctrlKey && onMultiSelectChange) {
+      const next = new Set(multiSelectedIds);
+      if (next.has(gameId)) {
+        next.delete(gameId);
+      } else {
+        next.add(gameId);
+      }
+      anchorIdRef.current = gameId;
+      onMultiSelectChange(Array.from(next));
+      onSelectGame(gameId);
+      return;
+    }
+
+    anchorIdRef.current = gameId;
+    onMultiSelectChange?.([]);
+    onSelectGame(gameId);
+  };
+
+  const handleGridMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || !onMultiSelectChange || games.length === 0) return;
+    const target = e.target as HTMLElement | null;
+    if (
+      target?.closest(
+        '[data-game-card-id], button, input, a, [role="button"]'
+      )
+    ) {
+      return;
+    }
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const additive = e.ctrlKey || e.metaKey || e.shiftKey;
+    const baseSelection = additive ? new Set(multiSelectedIds) : new Set<string>();
+    let hasDragged = false;
+
+    const handleMouseMove = (moveEvent: MouseEvent) => {
+      const dx = moveEvent.clientX - startX;
+      const dy = moveEvent.clientY - startY;
+      if (!hasDragged && Math.hypot(dx, dy) < 6) {
+        return;
+      }
+      hasDragged = true;
+
+      const left = Math.min(startX, moveEvent.clientX);
+      const top = Math.min(startY, moveEvent.clientY);
+      const width = Math.abs(dx);
+      const height = Math.abs(dy);
+      setMarqueeRect({ left, top, width, height });
+
+      const right = left + width;
+      const bottom = top + height;
+      const next = new Set(baseSelection);
+      const container = scrollContainerRef.current;
+      if (container) {
+        const cards = container.querySelectorAll<HTMLElement>('[data-game-card-id]');
+        cards.forEach((cardEl) => {
+          const id = cardEl.dataset.gameCardId;
+          if (!id) return;
+          const rect = cardEl.getBoundingClientRect();
+          const intersects =
+            rect.left < right &&
+            rect.right > left &&
+            rect.top < bottom &&
+            rect.bottom > top;
+          if (intersects) {
+            next.add(id);
+          }
+        });
+      }
+      onMultiSelectChange(Array.from(next));
+    };
+
+    const handleMouseUp = () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+      setMarqueeRect(null);
+      if (!hasDragged && !additive) {
+        onMultiSelectChange([]);
+      }
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+  };
 
   const handleDragEnter = (e: React.DragEvent<HTMLElement>) => {
     if (!isFileDragEvent(e)) return;
@@ -476,7 +628,11 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
       </div>
 
       {/* Main Content Area */}
-      <div className="flex-1 min-h-0 overflow-y-auto px-6 pt-5 pb-24">
+      <div
+        ref={scrollContainerRef}
+        onMouseDown={handleGridMouseDown}
+        className="flex-1 min-h-0 overflow-y-auto px-6 pt-5 pb-24 select-none"
+      >
         {isLoading ? (
           isIconsMode ? (
             <div
@@ -611,17 +767,114 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
                     ? gameFolderFilesByGameId[game.id]
                     : undefined
                 }
-                isSelected={game.id === selectedGameId}
+                isSelected={selectedSet.has(game.id)}
                 variant={isIconsMode ? 'icons' : 'cards'}
                 showLabel={showIconLabels}
                 iconFrameMode={iconFrameMode}
-                onSelect={onSelectGame}
+                onSelect={handleCardSelect}
                 onDoubleClick={onDoubleClickGame}
               />
             ))}
           </div>
         )}
       </div>
+
+      {/* Marquee Drag Selection Box */}
+      {marqueeRect && (
+        <div
+          aria-hidden="true"
+          style={{
+            left: `${marqueeRect.left}px`,
+            top: `${marqueeRect.top}px`,
+            width: `${marqueeRect.width}px`,
+            height: `${marqueeRect.height}px`,
+          }}
+          className="pointer-events-none fixed z-40 rounded border border-[var(--siena-accent)] bg-[rgba(var(--siena-accent-rgb),0.14)]"
+        />
+      )}
+
+      {/* Multi-Select Batch Action Bar */}
+      {multiSelectedIds.length > 1 && onMultiSelectChange && (
+        <div
+          data-testid="library-batch-action-bar"
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 flex flex-wrap items-center gap-2 px-4 py-2.5 rounded-2xl bg-[var(--siena-surface)]/95 backdrop-blur-md border border-[rgba(var(--siena-accent-rgb),0.45)] shadow-[0_12px_36px_rgba(0,0,0,0.5)]"
+        >
+          <span className="text-[12.5px] font-semibold text-[var(--siena-text)] pr-2 border-r border-[var(--siena-border)]">
+            Вибрано: {multiSelectedIds.length}
+          </span>
+
+          {onBatchAssignCategory && (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setBatchCategoryMenuOpen((prev) => !prev)}
+                className="px-3 py-1.5 rounded-lg bg-[var(--siena-surface-2)] hover:bg-[var(--siena-surface-2-hover)] border border-[var(--siena-border)] text-[12px] font-medium text-[var(--siena-text-secondary)] inline-flex items-center gap-1.5 transition-colors"
+              >
+                <FolderKanban className="w-3.5 h-3.5 text-[var(--siena-accent)]" />
+                <span>В категорію</span>
+              </button>
+              {batchCategoryMenuOpen && (
+                <div className="absolute bottom-full mb-2 left-0 min-w-[200px] max-h-[240px] overflow-y-auto rounded-xl bg-[var(--siena-surface)] border border-[var(--siena-border-strong)] p-1.5 shadow-2xl">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onBatchAssignCategory(multiSelectedIds, null);
+                      setBatchCategoryMenuOpen(false);
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-[12px] text-[var(--siena-text-muted)] hover:bg-[var(--siena-hover-overlay)] hover:text-[var(--siena-text)] transition-colors"
+                  >
+                    Без категорії
+                  </button>
+                  {categories.map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => {
+                        onBatchAssignCategory(multiSelectedIds, cat.id);
+                        setBatchCategoryMenuOpen(false);
+                      }}
+                      className="w-full text-left px-2.5 py-1.5 rounded-lg text-[12px] text-[var(--siena-text-secondary)] hover:bg-[var(--siena-hover-overlay)] hover:text-[var(--siena-text)] truncate transition-colors"
+                    >
+                      {cat.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {onBatchExtractIcons && (
+            <button
+              type="button"
+              onClick={() => onBatchExtractIcons(multiSelectedIds)}
+              className="px-3 py-1.5 rounded-lg bg-[var(--siena-surface-2)] hover:bg-[var(--siena-surface-2-hover)] border border-[var(--siena-border)] text-[12px] font-medium text-[var(--siena-text-secondary)] inline-flex items-center gap-1.5 transition-colors"
+            >
+              <ImagePlus className="w-3.5 h-3.5 text-[var(--siena-accent)]" />
+              <span>Підтягти іконки</span>
+            </button>
+          )}
+
+          {onBatchDeleteGames && (
+            <button
+              type="button"
+              onClick={() => onBatchDeleteGames(multiSelectedIds)}
+              className="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/35 text-[12px] font-medium text-rose-300 inline-flex items-center gap-1.5 transition-colors"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Видалити</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => onMultiSelectChange([])}
+            aria-label="Скинути виділення"
+            className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--siena-text-muted)] hover:text-[var(--siena-text)] hover:bg-[var(--siena-hover-overlay)] transition-colors"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Frosted Shortcut Drop Overlay */}
       {isDragOver && (

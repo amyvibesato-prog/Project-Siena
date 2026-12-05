@@ -20,7 +20,10 @@ interface GameCardProps {
   variant?: CategoryDisplayMode;
   showLabel?: boolean;
   iconFrameMode?: IconFrameMode;
-  onSelect: (gameId: string) => void;
+  onSelect: (
+    gameId: string,
+    modifiers?: { ctrlKey: boolean; shiftKey: boolean }
+  ) => void;
   onDoubleClick: (game: GameProject) => void;
 }
 
@@ -121,12 +124,18 @@ export const GameCard: React.FC<GameCardProps> = ({
     return (
       <button
         type="button"
-        onClick={() => onSelect(game.id)}
+        onClick={(e) =>
+          onSelect(game.id, {
+            ctrlKey: e.ctrlKey || e.metaKey,
+            shiftKey: e.shiftKey,
+          })
+        }
         onDoubleClick={() => onDoubleClick(game)}
         aria-pressed={isSelected}
         aria-label={game.name}
         title={game.name}
         data-testid={`game-card-${game.id}`}
+        data-game-card-id={game.id}
         data-view-variant="icon"
         data-missing={isMissing ? 'true' : 'false'}
         className="group text-center flex flex-col items-center w-full focus-visible:outline-none"
@@ -141,7 +150,7 @@ export const GameCard: React.FC<GameCardProps> = ({
           }
           className={`relative w-full aspect-square ${
             iconFrame.isBorderless
-              ? 'rounded-2xl bg-transparent'
+              ? 'rounded-none bg-transparent'
               : iconFrame.isObsidianBadge
                 ? 'rounded-[21.5%] bg-[#121723]'
                 : 'rounded-2xl bg-[var(--siena-surface)]'
@@ -220,10 +229,16 @@ export const GameCard: React.FC<GameCardProps> = ({
   return (
     <button
       type="button"
-      onClick={() => onSelect(game.id)}
+      onClick={(e) =>
+        onSelect(game.id, {
+          ctrlKey: e.ctrlKey || e.metaKey,
+          shiftKey: e.shiftKey,
+        })
+      }
       onDoubleClick={() => onDoubleClick(game)}
       aria-pressed={isSelected}
       aria-label={game.name}
+      data-game-card-id={game.id}
       title={game.name}
       data-testid={`game-card-${game.id}`}
       data-view-variant="card"

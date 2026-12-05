@@ -149,6 +149,7 @@ type ConfirmDialogState =
   | { type: 'restore_backup'; backup: SaveBackup }
   | { type: 'delete_backup'; backup: SaveBackup }
   | { type: 'delete_category'; category: CustomCategory }
+  | { type: 'batch_delete_games'; ids: string[] }
   | { type: 'clear_logs' }
   | null;
 
@@ -186,6 +187,7 @@ export default function App() {
   const [isRestoringBackup, setIsRestoringBackup] = useState(false);
   const [isCheckingAvailability, setIsCheckingAvailability] = useState(false);
   const [isRelocatingShortcuts, setIsRelocatingShortcuts] = useState(false);
+  const [multiSelectedIds, setMultiSelectedIds] = useState<string[]>([]);
   const [isDemoActionBusy, setIsDemoActionBusy] = useState(false);
 
   const [activeView, setActiveView] = useState<AppView>('hub');
@@ -1279,6 +1281,18 @@ export default function App() {
       setLogs([]);
       setConfirmDialog(null);
       pushToast('Журнал операцій очищено', 'info');
+      return;
+    }
+
+    if (confirmDialog.type === 'batch_delete_games') {
+      const idSet = new Set(confirmDialog.ids);
+      for (const id of confirmDialog.ids) {
+        await bridgeAdapter.deleteGame(id, { deleteFilesAndBackups: false });
+      }
+      setGames((prev) => prev.filter((g) => !idSet.has(g.id)));
+      setMultiSelectedIds([]);
+      setConfirmDialog(null);
+      pushToast(`Видалено елементів: ${confirmDialog.ids.length}`, 'info');
     }
   };
 
@@ -1825,6 +1839,72 @@ export default function App() {
       }
     },
     [isRelocatingShortcuts, pushToast]
+  );
+
+  const handleBatchAssignCategory = useCallback(
+    async (ids: string[], categoryId: string | null) => {
+      if (ids.length === 0) return;
+      const idSet = new Set(ids);
+      const targets = games.filter((g) => idSet.has(g.id));
+      const updatedMap = new Map<string, GameProject>();
+      const nowIso = new Date().toISOString();
+      for (const item of targets) {
+        const saved = await bridgeAdapter.saveGame({
+          ...item,
+          categoryId,
+          updatedAt: nowIso,
+        });
+        updatedMap.set(saved.id, saved);
+      }
+      setGames((prev) => prev.map((g) => updatedMap.get(g.id) ?? g));
+      setMultiSelectedIds([]);
+      const catName = categoryId
+        ? categories.find((c) => c.id === categoryId)?.name ?? 'категорії'
+        : 'Без категорії';
+      pushToast(
+        categoryId
+          ? `Переміщено ${updatedMap.size} ел. до «${catName}»`
+          : `Знято категорію для ${updatedMap.size} ел.`,
+        'success'
+      );
+    },
+    [categories, games, pushToast]
+  );
+
+  const handleBatchExtractIcons = useCallback(
+    async (ids: string[]) => {
+      if (ids.length === 0) return;
+      const idSet = new Set(ids);
+      const targets = games.filter((g) => idSet.has(g.id));
+      pushToast(`Підтягування іконок (${targets.length})...`, 'info');
+      const updatedMap = new Map<string, GameProject>();
+      const nowIso = new Date().toISOString();
+      for (const item of targets) {
+        const resolved = await appIconLookupAdapter.autoResolveAppIcon(
+          item.launchTarget,
+          item.name
+        );
+        if (resolved) {
+          const saved = await bridgeAdapter.saveGame({
+            ...item,
+            iconDataUrl: resolved,
+            updatedAt: nowIso,
+          });
+          updatedMap.set(saved.id, saved);
+        }
+      }
+      if (updatedMap.size > 0) {
+        setGames((prev) => prev.map((g) => updatedMap.get(g.id) ?? g));
+      }
+      setMultiSelectedIds([]);
+      pushToast(
+        updatedMap.size > 0
+          ? `Підтягнуто іконок: ${updatedMap.size} з ${targets.length}`
+          : 'Не вдалося витягти іконки для вибраних ярликів',
+        updatedMap.size > 0 ? 'success' : 'warning'
+      );
+    },
+    [games, pushToast]
   );
 
   const handleToggleSimulatedMissing = useCallback(
@@ -2455,6 +2535,15 @@ export default function App() {
         tone: 'danger',
       };
     }
+    if (confirmDialog.type === 'batch_delete_games') {
+      return {
+        title: `Видалити вибрані елементи (${confirmDialog.ids.length})?`,
+        description:
+          'Вибрані ігри/програми буде видалено з бібліотеки Project Siena (локальні файли програм і сейвів на диску не видаляються).',
+        confirmLabel: 'Так, видалити',
+        tone: 'danger',
+      };
+    }
     return {
       title: 'Очистити журнал операцій?',
       description:
@@ -2536,6 +2625,8 @@ export default function App() {
               profilesByGameId={profilesByGameId}
               gameFolderFilesByGameId={gameFolderFilesByGameId}
               selectedGameId={selectedGameId}
+              selectedGameIds={multiSelectedIds}
+              categories={categories}
               searchQuery={searchQuery}
               sortOrder={settings.librarySort}
               displayMode={libraryDisplayPrefs.library.mode}
@@ -2554,6 +2645,14 @@ export default function App() {
               }
               onResetSearch={() => setSearchQuery('')}
               onSelectGame={setSelectedGameId}
+              onMultiSelectChange={setMultiSelectedIds}
+              onBatchAssignCategory={(ids, catId) =>
+                void handleBatchAssignCategory(ids, catId)
+              }
+              onBatchExtractIcons={(ids) => void handleBatchExtractIcons(ids)}
+              onBatchDeleteGames={(ids) =>
+                setConfirmDialog({ type: 'batch_delete_games', ids })
+              }
               onDoubleClickGame={handleDoubleClickGame}
               onOpenAddGame={() => {
                 setIslandExpanded(false);
@@ -2587,6 +2686,8 @@ export default function App() {
               profilesByGameId={profilesByGameId}
               gameFolderFilesByGameId={gameFolderFilesByGameId}
               selectedGameId={selectedAppId}
+              selectedGameIds={multiSelectedIds}
+              categories={categories}
               searchQuery={searchQuery}
               sortOrder={settings.librarySort}
               displayMode={libraryDisplayPrefs.apps.mode}
@@ -2605,6 +2706,14 @@ export default function App() {
               }
               onResetSearch={() => setSearchQuery('')}
               onSelectGame={setSelectedAppId}
+              onMultiSelectChange={setMultiSelectedIds}
+              onBatchAssignCategory={(ids, catId) =>
+                void handleBatchAssignCategory(ids, catId)
+              }
+              onBatchExtractIcons={(ids) => void handleBatchExtractIcons(ids)}
+              onBatchDeleteGames={(ids) =>
+                setConfirmDialog({ type: 'batch_delete_games', ids })
+              }
               onDoubleClickGame={handleDoubleClickGame}
               onOpenAddGame={() => {
                 setIslandExpanded(false);
@@ -2673,6 +2782,8 @@ export default function App() {
               profilesByGameId={profilesByGameId}
               gameFolderFilesByGameId={gameFolderFilesByGameId}
               selectedGameId={selectedCategoryItem?.id ?? null}
+              selectedGameIds={multiSelectedIds}
+              categories={categories}
               searchQuery={searchQuery}
               sortOrder={settings.librarySort}
               displayMode={settings.categoryDisplayMode}
@@ -2691,6 +2802,14 @@ export default function App() {
               }
               onResetSearch={() => setSearchQuery('')}
               onSelectGame={setSelectedCategoryItemId}
+              onMultiSelectChange={setMultiSelectedIds}
+              onBatchAssignCategory={(ids, catId) =>
+                void handleBatchAssignCategory(ids, catId)
+              }
+              onBatchExtractIcons={(ids) => void handleBatchExtractIcons(ids)}
+              onBatchDeleteGames={(ids) =>
+                setConfirmDialog({ type: 'batch_delete_games', ids })
+              }
               onDoubleClickGame={handleDoubleClickGame}
               onOpenAddGame={() => {
                 setIslandExpanded(false);

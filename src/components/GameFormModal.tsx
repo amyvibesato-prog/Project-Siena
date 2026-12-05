@@ -839,6 +839,7 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
         itemType: effectiveItemType,
         categoryId: values.categoryId ?? null,
         coverDataUrl: values.coverDataUrl,
+        iconDataUrl: values.iconDataUrl ?? null,
         gameSaveDir: bridgeOn ? values.gameSaveDir.trim() : '',
         saveFileName:
           bridgeOn && resolvedSaveMode !== 'folder'
