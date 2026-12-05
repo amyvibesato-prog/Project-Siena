@@ -15,4 +15,5 @@ export interface DesktopDialogBridge {
   pickLaunchTargetWithFile?: () => Promise<PickedLaunchTarget | null>;
   pickSaveFile: () => Promise<PickedFileResult | null>;
   pickFolder: (initialPath?: string) => Promise<string | null>;
+  listShortcutFilesInFolder?: (folderPath: string) => Promise<string[]>;
 }

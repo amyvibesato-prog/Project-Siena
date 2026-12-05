@@ -24,6 +24,7 @@ import { TitleBar } from './components/TitleBar';
 import { ToastContainer } from './components/ToastContainer';
 import { appIconLookupAdapter } from './storage/AppIconLookupAdapter';
 import { coverLookupAdapter } from './storage/CoverLookupAdapter';
+import { dialogAdapter } from './storage/DialogAdapter';
 import { bridgeAdapter } from './storage/IndexedDBBridgeAdapter';
 import { themeAdapter } from './storage/ThemeAdapter';
 import {
@@ -67,6 +68,7 @@ import {
   BUILTIN_GAMES_CATEGORY_ID,
   matchesOverlayShortcut,
 } from './utils/overlay';
+import { relocateCategoryLaunchTargets } from './utils/launchTarget';
 import { DEFAULT_APP_SETTINGS, sortGames } from './utils/settings';
 import {
   isEditableElement,
@@ -183,6 +185,7 @@ export default function App() {
   const [isLaunching, setIsLaunching] = useState(false);
   const [isRestoringBackup, setIsRestoringBackup] = useState(false);
   const [isCheckingAvailability, setIsCheckingAvailability] = useState(false);
+  const [isRelocatingShortcuts, setIsRelocatingShortcuts] = useState(false);
   const [isDemoActionBusy, setIsDemoActionBusy] = useState(false);
 
   const [activeView, setActiveView] = useState<AppView>('hub');
@@ -1676,6 +1679,74 @@ export default function App() {
     [pushToast]
   );
 
+  const handleBatchRelocateShortcuts = useCallback(
+    async (targetItems: GameProject[]) => {
+      if (isRelocatingShortcuts || targetItems.length === 0) return;
+      const folderPath = await dialogAdapter.pickFolder();
+      if (!folderPath) return;
+
+      setIsRelocatingShortcuts(true);
+      try {
+        const filesInFolder =
+          (await dialogAdapter.listShortcutFilesInFolder?.(folderPath)) ?? [];
+        if (filesInFolder.length === 0) {
+          pushToast(
+            'У вибраній папці не знайдено ярликів або файлів запуску (.lnk, .url, .exe)',
+            'warning'
+          );
+          return;
+        }
+
+        const { updatedItems, unmatchedCount } = relocateCategoryLaunchTargets(
+          targetItems,
+          filesInFolder
+        );
+
+        if (updatedItems.length === 0) {
+          pushToast(
+            'У вибраній папці не знайдено відповідних ярликів для цієї категорії',
+            'info'
+          );
+          return;
+        }
+
+        const savedById = new Map<string, GameProject>();
+        let restoredCount = 0;
+
+        for (const { item, nextLaunchTarget } of updatedItems) {
+          await bridgeAdapter.setSimulatedGameMissing(item.id, false);
+          const candidate: GameProject = {
+            ...item,
+            launchTarget: nextLaunchTarget,
+          };
+          const isAvailable =
+            await bridgeAdapter.checkGameAvailability(candidate);
+          const saved = await bridgeAdapter.saveGame({
+            ...candidate,
+            isMissing: !isAvailable,
+          });
+          savedById.set(saved.id, saved);
+          if (isAvailable) {
+            restoredCount += 1;
+          }
+        }
+
+        setGames((prev) =>
+          prev.map((entry) => savedById.get(entry.id) ?? entry)
+        );
+
+        const summary =
+          unmatchedCount > 0
+            ? `Переприв'язано: ${restoredCount} • Не знайдено: ${unmatchedCount}`
+            : `Успішно переприв'язано ярликів: ${restoredCount}`;
+        pushToast(summary, restoredCount > 0 ? 'success' : 'warning');
+      } finally {
+        setIsRelocatingShortcuts(false);
+      }
+    },
+    [isRelocatingShortcuts, pushToast]
+  );
+
   const handleToggleSimulatedMissing = useCallback(
     async (item: GameProject) => {
       const nextMissing = !item.isMissing;
@@ -2400,6 +2471,10 @@ export default function App() {
                 setFormPrefillDraft(null);
                 setFormModalMode('create');
               }}
+              onBatchRelocateShortcuts={() =>
+                void handleBatchRelocateShortcuts(gamesOnly)
+              }
+              isRelocatingShortcuts={isRelocatingShortcuts}
               onDropShortcut={(payload) => handleDropShortcut(payload, 'game')}
               onDropShortcutsBatch={(payloads) =>
                 void handleDropShortcutsBatch(payloads, 'game')
@@ -2447,6 +2522,10 @@ export default function App() {
                 setFormPrefillDraft(null);
                 setFormModalMode('create');
               }}
+              onBatchRelocateShortcuts={() =>
+                void handleBatchRelocateShortcuts(appsOnly)
+              }
+              isRelocatingShortcuts={isRelocatingShortcuts}
               onDropShortcut={(payload) => handleDropShortcut(payload, 'app')}
               onDropShortcutsBatch={(payloads) =>
                 void handleDropShortcutsBatch(payloads, 'app')
@@ -2529,6 +2608,10 @@ export default function App() {
                 setFormPrefillDraft(null);
                 setFormModalMode('create');
               }}
+              onBatchRelocateShortcuts={() =>
+                void handleBatchRelocateShortcuts(categoryItems)
+              }
+              isRelocatingShortcuts={isRelocatingShortcuts}
               onDropShortcut={(payload) =>
                 handleDropShortcut(
                   payload,

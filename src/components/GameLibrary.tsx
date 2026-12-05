@@ -3,6 +3,7 @@ import {
   AppWindow,
   ArrowLeft,
   FileUp,
+  FolderInput,
   FolderKanban,
   Gamepad2,
   Grid3x3,
@@ -77,6 +78,8 @@ interface GameLibraryProps {
   onSelectGame: (gameId: string) => void;
   onDoubleClickGame: (game: GameProject) => void;
   onOpenAddGame: () => void;
+  onBatchRelocateShortcuts?: () => void;
+  isRelocatingShortcuts?: boolean;
   onDropShortcut: (payload: DroppedShortcutPayload) => void;
   onDropShortcutsBatch?: (payloads: DroppedShortcutPayload[]) => void;
   onUnsupportedShortcutDrop?: () => void;
@@ -111,6 +114,8 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
   onSelectGame,
   onDoubleClickGame,
   onOpenAddGame,
+  onBatchRelocateShortcuts,
+  isRelocatingShortcuts = false,
   onDropShortcut,
   onDropShortcutsBatch,
   onUnsupportedShortcutDrop,
@@ -440,14 +445,34 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenAddGame}
-          className="px-4 py-2 rounded-lg border border-[rgba(var(--siena-accent-rgb),0.55)] bg-[rgba(var(--siena-accent-rgb),0.08)] hover:bg-[rgba(var(--siena-accent-rgb),0.16)] text-[var(--siena-accent-text)] text-[13px] font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--siena-accent-rgb),0.7)]"
-        >
-          <Plus className="w-4 h-4" aria-hidden="true" />
-          <span>{isAppMode ? 'Додати програму' : 'Додати гру'}</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          {onBatchRelocateShortcuts && totalGamesCount > 0 && (
+            <button
+              type="button"
+              data-testid="batch-relocate-shortcuts-btn"
+              disabled={isRelocatingShortcuts}
+              onClick={onBatchRelocateShortcuts}
+              title="Обрати нову папку з ярликами та автоматично переприв'язати шляхи для всієї категорії"
+              className="px-3.5 py-2 rounded-lg border border-[var(--siena-border)] bg-[var(--siena-surface)] hover:bg-[var(--siena-surface-2-hover)] hover:border-[rgba(var(--siena-accent-rgb),0.45)] disabled:opacity-50 text-[var(--siena-text-secondary)] hover:text-[var(--siena-text)] text-[13px] font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--siena-accent-rgb),0.7)]"
+            >
+              <FolderInput className="w-4 h-4 text-[var(--siena-accent)]" aria-hidden="true" />
+              <span>
+                {isRelocatingShortcuts
+                  ? 'Оновлення...'
+                  : 'Змінити папку ярликів'}
+              </span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onOpenAddGame}
+            className="px-4 py-2 rounded-lg border border-[rgba(var(--siena-accent-rgb),0.55)] bg-[rgba(var(--siena-accent-rgb),0.08)] hover:bg-[rgba(var(--siena-accent-rgb),0.16)] text-[var(--siena-accent-text)] text-[13px] font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--siena-accent-rgb),0.7)]"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            <span>{isAppMode ? 'Додати програму' : 'Додати гру'}</span>
+          </button>
+        </div>
       </div>
 
       {/* Main Content Area */}

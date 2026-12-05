@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   extractGameNameFromLaunchTarget,
   isSupportedShortcutFile,
+  relocateCategoryLaunchTargets,
   resolveDesktopFilePath,
   splitFilePath,
 } from './launchTarget';
@@ -126,6 +127,48 @@ test('resolveDesktopFilePath prefers window.sienaDesktop.getPathForFile over fil
       (globalThis as { window?: unknown }).window = originalWindow;
     }
   }
+});
+
+test('relocateCategoryLaunchTargets matches by filename and title while skipping protocols', () => {
+  const items = [
+    {
+      id: '1',
+      name: 'Obsidian',
+      launchTarget: 'C:\\Users\\Kondr\\Desktop\\Obsidian.lnk',
+      isMissing: true,
+    },
+    {
+      id: '2',
+      name: 'Aragami',
+      launchTarget: 'C:\\Users\\Kondr\\Desktop\\Aragami_old.url',
+      isMissing: true,
+    },
+    {
+      id: '3',
+      name: 'Steam Game',
+      launchTarget: 'steam://rungameid/12345',
+      isMissing: false,
+    },
+    {
+      id: '4',
+      name: 'Missing App',
+      launchTarget: 'C:\\Users\\Kondr\\Desktop\\Nope.lnk',
+      isMissing: true,
+    },
+  ];
+
+  const result = relocateCategoryLaunchTargets(items, [
+    'D:\\Icons\\Obsidian.lnk',
+    'D:\\Icons\\Aragami.url',
+  ]);
+
+  assert.equal(result.updatedItems.length, 2);
+  assert.equal(result.updatedItems[0].item.id, '1');
+  assert.equal(result.updatedItems[0].nextLaunchTarget, 'D:\\Icons\\Obsidian.lnk');
+  assert.equal(result.updatedItems[1].item.id, '2');
+  assert.equal(result.updatedItems[1].nextLaunchTarget, 'D:\\Icons\\Aragami.url');
+  assert.equal(result.skippedProtocolCount, 1);
+  assert.equal(result.unmatchedCount, 1);
 });
 
 

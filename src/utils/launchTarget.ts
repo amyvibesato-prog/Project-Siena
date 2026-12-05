@@ -149,3 +149,84 @@ export function resolveDesktopFilePath(file: File): string {
   return (legacyPath || file.name || '').trim();
 }
 
+export interface RelocateTargetItem {
+  id: string;
+  name: string;
+  launchTarget: string;
+  isMissing?: boolean;
+}
+
+export interface RelocateMatch<T extends RelocateTargetItem> {
+  item: T;
+  nextLaunchTarget: string;
+}
+
+export interface RelocateSummary<T extends RelocateTargetItem> {
+  updatedItems: RelocateMatch<T>[];
+  skippedProtocolCount: number;
+  unmatchedCount: number;
+}
+
+/**
+ * Matches file-based launch targets (`.lnk`, `.url`, `.exe`) in a category
+ * against shortcut files discovered in a new folder, preserving `steam://` and
+ * other URI protocol targets untouched.
+ */
+export function relocateCategoryLaunchTargets<T extends RelocateTargetItem>(
+  items: T[],
+  candidateFilePaths: string[]
+): RelocateSummary<T> {
+  const byFileName = new Map<string, string>();
+  const byTitle = new Map<string, string>();
+
+  for (const filePath of candidateFilePaths) {
+    const { fileName } = splitFilePath(filePath);
+    if (!fileName || !isSupportedShortcutFile(fileName)) {
+      continue;
+    }
+    const lowerName = fileName.toLowerCase();
+    if (!byFileName.has(lowerName)) {
+      byFileName.set(lowerName, filePath);
+    }
+    const extracted = extractGameNameFromLaunchTarget(filePath);
+    if (extracted) {
+      const lowerTitle = extracted.toLowerCase();
+      if (!byTitle.has(lowerTitle)) {
+        byTitle.set(lowerTitle, filePath);
+      }
+    }
+  }
+
+  const updatedItems: RelocateMatch<T>[] = [];
+  let skippedProtocolCount = 0;
+  let unmatchedCount = 0;
+
+  for (const item of items) {
+    const rawTarget = item.launchTarget.trim().replace(/^["']|["']$/g, '');
+    if (!rawTarget || /^[a-z][a-z0-9+.-]*:\/\//i.test(rawTarget)) {
+      skippedProtocolCount += 1;
+      continue;
+    }
+
+    const { fileName } = splitFilePath(rawTarget);
+    const matchedPath =
+      (fileName ? byFileName.get(fileName.toLowerCase()) : undefined) ??
+      byTitle.get(item.name.trim().toLowerCase());
+
+    if (!matchedPath) {
+      unmatchedCount += 1;
+      continue;
+    }
+
+    if (matchedPath !== item.launchTarget || item.isMissing) {
+      updatedItems.push({ item, nextLaunchTarget: matchedPath });
+    }
+  }
+
+  return {
+    updatedItems,
+    skippedProtocolCount,
+    unmatchedCount,
+  };
+}
+

@@ -131,6 +131,14 @@ export function createDialogAdapter(): DesktopDialogBridge {
       }
       return null;
     },
+
+    async listShortcutFilesInFolder(folderPath: string): Promise<string[]> {
+      const native = getNativeDialogBridge();
+      if (native?.listShortcutFilesInFolder) {
+        return native.listShortcutFilesInFolder(folderPath);
+      }
+      return [];
+    },
   };
 }
 

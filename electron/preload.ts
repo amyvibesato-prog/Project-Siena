@@ -98,6 +98,8 @@ const dialogs: DesktopDialogBridge = {
   pickSaveFile: () => ipcRenderer.invoke('dialogs:pickSaveFile'),
   pickFolder: (initialPath?: string) =>
     ipcRenderer.invoke('dialogs:pickFolder', initialPath),
+  listShortcutFilesInFolder: (folderPath: string) =>
+    ipcRenderer.invoke('dialogs:listShortcutFilesInFolder', folderPath),
 };
 
 const covers: CoverLookupBridge = {

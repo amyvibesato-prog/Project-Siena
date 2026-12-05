@@ -630,6 +630,24 @@ function registerIpcHandlers(): void {
     return result.filePaths[0];
   });
 
+  ipcMain.handle(
+    'dialogs:listShortcutFilesInFolder',
+    async (_e, folderPath: string) => {
+      if (!folderPath || !fs.existsSync(folderPath)) return [];
+      try {
+        const entries = fs.readdirSync(folderPath, { withFileTypes: true });
+        return entries
+          .filter(
+            (entry) =>
+              entry.isFile() && /\.(lnk|url|exe)$/i.test(entry.name)
+          )
+          .map((entry) => path.join(folderPath, entry.name));
+      } catch {
+        return [];
+      }
+    }
+  );
+
   // Steam Covers & Native App Icon Extraction
   ipcMain.handle('covers:search', (_e, query: string) =>
     searchSteamCovers(query)
