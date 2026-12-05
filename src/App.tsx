@@ -2698,6 +2698,7 @@ export default function App() {
         sortOrder={settings.librarySort}
         backdropMode={settings.overlayBackdropMode}
         isStandaloneOverlay={true}
+        isLoading={isLoading}
         onLaunchItem={handleDoubleClickGame}
         onClose={handleCloseOverlay}
       />
@@ -2716,6 +2717,7 @@ export default function App() {
         sortOrder={settings.librarySort}
         backdropMode={settings.overlayBackdropMode}
         isStandaloneOverlay={true}
+        isLoading={isLoading}
         onLaunchItem={handleDoubleClickGame}
         onClose={handleCloseOverlay}
       />

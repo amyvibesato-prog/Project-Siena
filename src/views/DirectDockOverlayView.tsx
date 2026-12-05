@@ -47,6 +47,7 @@ interface DirectDockOverlayViewProps {
   sortOrder?: LibrarySortOrder;
   backdropMode?: OverlayBackdropMode;
   isStandaloneOverlay?: boolean;
+  isLoading?: boolean;
   onLaunchItem: (item: GameProject) => Promise<void> | void;
   onClose: () => void;
 }
@@ -100,6 +101,7 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
   sortOrder = 'recent',
   backdropMode = 'transparent',
   isStandaloneOverlay = false,
+  isLoading = false,
   onLaunchItem,
   onClose,
 }) => {
@@ -1107,18 +1109,20 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
         className={dockFrameAlignClasses}
       >
         {displayedItems.length === 0 ? (
-          <div
-            data-testid="direct-overlay-empty-pill"
-            className={`pointer-events-auto px-4 py-2 rounded-full bg-[#131720]/85 border border-white/15 text-[13px] text-slate-200 shadow-xl ${
-              showSearch && searchPosition === 'center' ? 'mt-24' : ''
-            }`}
-          >
-            {isSearching
-              ? 'Нічого не знайдено у каталозі'
-              : sourceType === 'custom_list'
-                ? 'У власному списку ще не вибрано ярликів'
-                : 'У вибраній категорії ще немає елементів'}
-          </div>
+          isLoading ? null : (
+            <div
+              data-testid="direct-overlay-empty-pill"
+              className={`pointer-events-auto px-4 py-2 rounded-full bg-[#131720]/85 border border-white/15 text-[13px] text-slate-200 shadow-xl ${
+                showSearch && searchPosition === 'center' ? 'mt-24' : ''
+              }`}
+            >
+              {isSearching
+                ? 'Нічого не знайдено у каталозі'
+                : sourceType === 'custom_list'
+                  ? 'У власному списку ще не вибрано ярликів'
+                  : 'У вибраній категорії ще немає елементів'}
+            </div>
+          )
         ) : (
           <div
             data-testid="direct-overlay-scroll"

@@ -29,6 +29,7 @@ interface QuickOverlayViewProps {
   sortOrder?: LibrarySortOrder;
   backdropMode?: OverlayBackdropMode;
   isStandaloneOverlay?: boolean;
+  isLoading?: boolean;
   onLaunchItem: (item: GameProject) => Promise<void> | void;
   onClose: () => void;
 }
@@ -43,6 +44,7 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
   sortOrder = 'recent',
   backdropMode = 'transparent',
   isStandaloneOverlay = false,
+  isLoading = false,
   onLaunchItem,
   onClose,
 }) => {
@@ -382,12 +384,14 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
           className="fixed inset-0 pt-24 pb-14 px-12 flex justify-center overflow-y-auto overflow-x-hidden"
         >
           {activeCategory.items.length === 0 ? (
-            <div
-              data-testid="overlay-empty-pill"
-              className="my-auto px-4 py-2 rounded-full bg-[#131720]/85 border border-white/15 text-[13px] text-slate-200 shadow-xl"
-            >
-              У цій категорії ще немає елементів
-            </div>
+            isLoading ? null : (
+              <div
+                data-testid="overlay-empty-pill"
+                className="my-auto px-4 py-2 rounded-full bg-[#131720]/85 border border-white/15 text-[13px] text-slate-200 shadow-xl"
+              >
+                У цій категорії ще немає елементів
+              </div>
+            )
           ) : (
             <div
               data-testid="overlay-tiles-grid"
