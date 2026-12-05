@@ -882,3 +882,27 @@ export function getAppIconFramePresentation(
   };
 }
 
+/**
+ * Detects whether a loaded image is a Sienna-composed 2:3 icon poster (400x600 SVG
+ * or 600x900 webp/png) whose inner icon sits centered at ~56% width.
+ */
+export function isWrappedIconPoster(
+  img: Pick<HTMLImageElement, 'naturalWidth' | 'naturalHeight'>,
+  src: string
+): boolean {
+  if (src.startsWith('data:image/svg+xml')) {
+    return true;
+  }
+  if (img.naturalWidth === 400 && img.naturalHeight === 600) {
+    return true;
+  }
+  if (
+    img.naturalWidth === 600 &&
+    img.naturalHeight === 900 &&
+    (src.startsWith('data:image/webp') || src.startsWith('data:image/png'))
+  ) {
+    return true;
+  }
+  return false;
+}
+

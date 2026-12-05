@@ -10,7 +10,10 @@ import type {
   LibrarySortOrder,
   OverlayBackdropMode,
 } from '../types/bridge';
-import { getAppIconFramePresentation } from '../utils/appIcons';
+import {
+  getAppIconFramePresentation,
+  isWrappedIconPoster,
+} from '../utils/appIcons';
 import {
   DIRECT_DOCK_EDGE_MARGIN_BOTTOM,
   DIRECT_DOCK_EDGE_MARGIN_TOP,
@@ -834,11 +837,10 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
                   referrerPolicy="no-referrer"
                   draggable={false}
                   onLoad={(e) => {
-                    const img = e.currentTarget;
-                    const wrapped =
-                      (img.naturalWidth === 400 && img.naturalHeight === 600) ||
-                      tileImageSrc.startsWith('data:image/svg+xml');
-                    if (wrapped && !wrappedPosterIds.has(item.id)) {
+                    if (
+                      isWrappedIconPoster(e.currentTarget, tileImageSrc) &&
+                      !wrappedPosterIds.has(item.id)
+                    ) {
                       setWrappedPosterIds((prev) => new Set(prev).add(item.id));
                     }
                   }}

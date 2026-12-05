@@ -7,7 +7,10 @@ import type {
   SaveProfile,
   VirtualSaveFile,
 } from '../types/bridge';
-import { getAppIconFramePresentation } from '../utils/appIcons';
+import {
+  getAppIconFramePresentation,
+  isWrappedIconPoster,
+} from '../utils/appIcons';
 import { analyzeGameFolderState } from '../utils/bridgeEngine';
 import { generateFallbackCover } from '../utils/defaultCovers';
 import { deriveGameSyncState } from '../utils/syncStatus';
@@ -173,11 +176,9 @@ export const GameCard: React.FC<GameCardProps> = ({
               src={iconSrc}
               alt={game.name}
               onLoad={(e) => {
-                const img = e.currentTarget;
-                const wrapped =
-                  (img.naturalWidth === 400 && img.naturalHeight === 600) ||
-                  iconSrc.startsWith('data:image/svg+xml');
-                setIsWrapped400x600(wrapped);
+                setIsWrapped400x600(
+                  isWrappedIconPoster(e.currentTarget, iconSrc)
+                );
               }}
               onError={() => setImgFailed(true)}
               draggable={false}
