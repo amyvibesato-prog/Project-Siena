@@ -1,3 +1,4 @@
+import type { BridgeAdapter } from '../storage/BridgeAdapter';
 import type { CoverLookupBridge } from './covers';
 import type { DesktopDialogBridge } from './dialogs';
 import type { OverlayBridge } from './overlay';
@@ -30,12 +31,18 @@ export interface UpdaterBridge {
 }
 
 export interface SienaDesktopBridge {
+  nativeBridge?: BridgeAdapter;
   updater?: UpdaterBridge;
   covers?: CoverLookupBridge;
   dialogs?: DesktopDialogBridge;
   overlay?: OverlayBridge;
   theme?: DesktopThemeBridge;
   getPathForFile?: (file: File) => string;
+  windowControls?: {
+    minimize: () => void;
+    maximize: () => void;
+    close: () => void;
+  };
 }
 
 declare global {

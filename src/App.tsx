@@ -23,6 +23,7 @@ import {
 import { TitleBar } from './components/TitleBar';
 import { ToastContainer } from './components/ToastContainer';
 import { appIconLookupAdapter } from './storage/AppIconLookupAdapter';
+import { coverLookupAdapter } from './storage/CoverLookupAdapter';
 import { bridgeAdapter } from './storage/IndexedDBBridgeAdapter';
 import { themeAdapter } from './storage/ThemeAdapter';
 import {
@@ -1503,6 +1504,127 @@ export default function App() {
     []
   );
 
+  const handleDropShortcutsBatch = useCallback(
+    async (
+      payloads: DroppedShortcutPayload[],
+      itemType: LibraryItemType,
+      categoryId: string | null = null
+    ) => {
+      setIslandExpanded(false);
+      if (payloads.length === 0) return;
+
+      const existingTargets = new Set(
+        games.map((g) => g.launchTarget.trim().toLowerCase()).filter(Boolean)
+      );
+
+      const uniquePayloads: DroppedShortcutPayload[] = [];
+      let skippedCount = 0;
+      for (const payload of payloads) {
+        const key = payload.launchTarget.trim().toLowerCase();
+        if (!key || existingTargets.has(key)) {
+          skippedCount += 1;
+          continue;
+        }
+        existingTargets.add(key);
+        uniquePayloads.push(payload);
+      }
+
+      if (uniquePayloads.length === 0) {
+        pushToast(
+          'Усі перетягнуті елементи вже є в бібліотеці.',
+          'info'
+        );
+        return;
+      }
+
+      if (uniquePayloads.length >= 3) {
+        pushToast(
+          `Додавання ${uniquePayloads.length} ${itemType === 'app' ? 'програм' : 'ігор'}...`,
+          'info'
+        );
+      }
+
+      const createdItems: GameProject[] = [];
+      for (let i = 0; i < uniquePayloads.length; i += 1) {
+        const payload = uniquePayloads[i];
+        const baseFileName = payload.launchTarget
+          .replace(/^["']|["']$/g, '')
+          .split(/[\\/]/)
+          .pop()
+          ?.replace(/\.(lnk|exe|url|bat|cmd)$/i, '')
+          .trim();
+        const name = (payload.suggestedName || baseFileName || 'Новий елемент').trim();
+
+        let coverDataUrl: string | null = payload.extractedIconDataUrl ?? null;
+        if (!coverDataUrl) {
+          try {
+            if (itemType === 'app') {
+              coverDataUrl = await appIconLookupAdapter.autoResolveAppIcon(
+                payload.launchTarget,
+                name
+              );
+            } else {
+              const candidates = await coverLookupAdapter.searchCovers(name);
+              if (candidates.length > 0) {
+                coverDataUrl = await coverLookupAdapter.resolveCoverDataUrl(
+                  candidates[0]
+                );
+              }
+            }
+          } catch {
+            // Keep null fallback cover
+          }
+        }
+
+        const nowIso = new Date().toISOString();
+        const id = `${itemType}-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`;
+        const newItem: GameProject = {
+          id,
+          slug: toSafeSlug(name, itemType),
+          name,
+          itemType,
+          categoryId,
+          coverDataUrl,
+          gameSaveDir: '',
+          saveFileName: '',
+          storageRootDir: settings.defaultStorageRootDir,
+          launchTarget: payload.launchTarget,
+          saveBridgeEnabled: false,
+          saveMode: 'file',
+          isMissing: false,
+          activeProfileId: null,
+          lastLaunchAt: null,
+          lastSyncedMtime: null,
+          lastSyncedHash: null,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+
+        const saved = await bridgeAdapter.saveGame(newItem);
+        createdItems.push(saved);
+      }
+
+      if (createdItems.length > 0) {
+        setGames((prev) => [...prev, ...createdItems]);
+        const lastCreated = createdItems[createdItems.length - 1];
+        if (itemType === 'app') {
+          setSelectedAppId(lastCreated.id);
+        } else {
+          setSelectedGameId(lastCreated.id);
+        }
+      }
+
+      const noun = itemType === 'app' ? 'програм' : 'ігор';
+      const skipSuffix =
+        skippedCount > 0 ? ` • пропущено дублікатів: ${skippedCount}` : '';
+      pushToast(
+        `Додано ${noun}: ${createdItems.length}${skipSuffix}`,
+        'success'
+      );
+    },
+    [games, pushToast, settings.defaultStorageRootDir]
+  );
+
   const handleOpenSaveFolder = useCallback(
     async (game: GameProject) => {
       await bridgeAdapter.openSaveFolder(game);
@@ -1836,7 +1958,12 @@ export default function App() {
   };
 
   // --- Window & Settings Handlers ---
-  const handleWindowAction = () => {
+  const handleWindowAction = (action: 'minimize' | 'maximize' | 'close') => {
+    const controls = window.sienaDesktop?.windowControls;
+    if (controls) {
+      controls[action]();
+      return;
+    }
     pushToast(
       'Керування вікном доступне у десктопній версії (Electron)',
       'info'
@@ -2271,6 +2398,9 @@ export default function App() {
                 setFormModalMode('create');
               }}
               onDropShortcut={(payload) => handleDropShortcut(payload, 'game')}
+              onDropShortcutsBatch={(payloads) =>
+                void handleDropShortcutsBatch(payloads, 'game')
+              }
               onUnsupportedShortcutDrop={() =>
                 pushToast(
                   'Підтримуються лише файли запуску та ярлики (.lnk, .exe, .url)',
@@ -2315,6 +2445,9 @@ export default function App() {
                 setFormModalMode('create');
               }}
               onDropShortcut={(payload) => handleDropShortcut(payload, 'app')}
+              onDropShortcutsBatch={(payloads) =>
+                void handleDropShortcutsBatch(payloads, 'app')
+              }
               onUnsupportedShortcutDrop={() =>
                 pushToast(
                   'Підтримуються лише файли запуску та ярлики (.lnk, .exe, .url)',
@@ -2396,6 +2529,13 @@ export default function App() {
               onDropShortcut={(payload) =>
                 handleDropShortcut(
                   payload,
+                  activeCategory.defaultItemType,
+                  activeCategory.id
+                )
+              }
+              onDropShortcutsBatch={(payloads) =>
+                void handleDropShortcutsBatch(
+                  payloads,
                   activeCategory.defaultItemType,
                   activeCategory.id
                 )

@@ -11,6 +11,12 @@
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body class="bg-[#0B0D12] text-slate-100 antialiased">
+    <script>
+      if (new URLSearchParams(window.location.search).get('mode') === 'overlay') {
+        document.documentElement.style.background = 'transparent';
+        document.body.style.background = 'transparent';
+      }
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

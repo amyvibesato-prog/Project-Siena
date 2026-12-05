@@ -13,7 +13,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   updaterState,
   onUpdateBadgeClick,
 }) => {
-  const versionLabel = `${updaterState?.currentVersion ?? '1.0.0'}v`;
+  const versionLabel = `${updaterState?.currentVersion ?? '1.0.1'}v`;
 
   const renderUpdatePill = () => {
     if (!updaterState) return null;
@@ -70,34 +70,26 @@ export const TitleBar: React.FC<TitleBarProps> = ({
     return null;
   };
 
+  const dragStyle = { WebkitAppRegion: 'drag' } as React.CSSProperties;
+  const noDragStyle = { WebkitAppRegion: 'no-drag' } as React.CSSProperties;
+
   return (
-    <header className="h-[38px] shrink-0 bg-[var(--siena-titlebar-bg)] border-b border-[var(--siena-border-subtle)] px-3.5 flex items-center justify-between select-none transition-colors duration-200">
-      {/* Left: Brand Ember/Bridge Mark + App Name + Version Pill + Optional Update Pill */}
+    <header
+      style={dragStyle}
+      className="h-[38px] shrink-0 bg-[var(--siena-titlebar-bg)] border-b border-[var(--siena-border-subtle)] px-3.5 flex items-center justify-between select-none transition-colors duration-200"
+    >
+      {/* Left: Brand Logo + App Name + Version Pill + Optional Update Pill */}
       <div className="flex items-center gap-2.5 min-w-0">
         <div
-          className="w-5 h-5 rounded-md bg-[var(--siena-surface-2)] border border-[var(--siena-border)] flex items-center justify-center shrink-0"
+          className="w-5 h-5 rounded-md overflow-hidden bg-[var(--siena-surface-2)] border border-[var(--siena-border)] flex items-center justify-center shrink-0"
           aria-hidden="true"
         >
-          <svg
-            viewBox="0 0 20 20"
-            className="w-3.5 h-3.5 text-[var(--siena-accent)]"
-            fill="none"
-          >
-            <path
-              d="M3.5 13.5C6.2 13.5 7.2 6.5 10 6.5C12.8 6.5 13.8 13.5 16.5 13.5"
-              stroke="currentColor"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-            />
-            <circle cx="10" cy="6.5" r="1.6" fill="currentColor" />
-            <path
-              d="M3.5 15.5H16.5"
-              stroke="currentColor"
-              strokeOpacity="0.45"
-              strokeWidth="1.4"
-              strokeLinecap="round"
-            />
-          </svg>
+          <img
+            src="./icon.png"
+            alt=""
+            className="w-full h-full object-cover"
+            draggable={false}
+          />
         </div>
 
         <span className="text-[13px] font-semibold tracking-tight text-[var(--siena-text)] whitespace-nowrap">
@@ -108,11 +100,13 @@ export const TitleBar: React.FC<TitleBarProps> = ({
           {versionLabel}
         </span>
 
-        {renderUpdatePill()}
+        <div style={noDragStyle} className="flex items-center">
+          {renderUpdatePill()}
+        </div>
       </div>
 
       {/* Right: Desktop Window Controls */}
-      <div className="flex items-center gap-1">
+      <div style={noDragStyle} className="flex items-center gap-1">
         <button
           type="button"
           onClick={() => onWindowAction('minimize')}

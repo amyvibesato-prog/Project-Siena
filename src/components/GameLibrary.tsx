@@ -78,6 +78,7 @@ interface GameLibraryProps {
   onDoubleClickGame: (game: GameProject) => void;
   onOpenAddGame: () => void;
   onDropShortcut: (payload: DroppedShortcutPayload) => void;
+  onDropShortcutsBatch?: (payloads: DroppedShortcutPayload[]) => void;
   onUnsupportedShortcutDrop?: () => void;
 }
 
@@ -111,6 +112,7 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
   onDoubleClickGame,
   onOpenAddGame,
   onDropShortcut,
+  onDropShortcutsBatch,
   onUnsupportedShortcutDrop,
 }) => {
   const isAppMode = itemType === 'app';
@@ -172,35 +174,56 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
       return;
     }
 
-    const supportedFile = files.find((file) =>
+    const supportedFiles = files.filter((file) =>
       isSupportedShortcutFile(resolveDesktopFilePath(file))
     );
-    if (!supportedFile) {
+    if (supportedFiles.length === 0) {
       onUnsupportedShortcutDrop?.();
       return;
     }
 
-    const fallbackPath = resolveDesktopFilePath(supportedFile);
-    const inspected = await appIconLookupAdapter
-      .extractFromFile(supportedFile)
-      .catch(() => null);
-    const rawPath = (inspected?.resolvedLaunchTarget || fallbackPath).trim();
-    const iconHint = inspected?.iconLocationHint || rawPath;
-    const suggestedName =
-      extractGameNameFromLaunchTarget(rawPath) ??
-      inspected?.suggestedName ??
-      extractGameNameFromLaunchTarget(fallbackPath) ??
-      (isAppMode
-        ? (matchKnownAppIcon(iconHint)?.entry.title ??
-          extractAppSearchTerms(iconHint)[0] ??
-          '')
-        : '');
-    onDropShortcut({
-      launchTarget: rawPath,
-      suggestedName,
-      extractedIconDataUrl: inspected?.posterDataUrl ?? null,
-      iconHintTarget: inspected?.iconLocationHint ?? null,
-    });
+    const buildPayloadForFile = async (
+      file: File
+    ): Promise<DroppedShortcutPayload> => {
+      const fallbackPath = resolveDesktopFilePath(file);
+      const inspected = await appIconLookupAdapter
+        .extractFromFile(file)
+        .catch(() => null);
+      const isAbsoluteDesktopPath =
+        /^[a-zA-Z]:[\\/]/.test(fallbackPath) || fallbackPath.startsWith('\\\\');
+      const rawPath = (
+        isAbsoluteDesktopPath
+          ? fallbackPath
+          : inspected?.resolvedLaunchTarget || fallbackPath
+      ).trim();
+      const iconHint = inspected?.iconLocationHint || rawPath;
+      const suggestedName =
+        extractGameNameFromLaunchTarget(fallbackPath) ??
+        extractGameNameFromLaunchTarget(rawPath) ??
+        inspected?.suggestedName ??
+        (isAppMode
+          ? (matchKnownAppIcon(iconHint)?.entry.title ??
+            extractAppSearchTerms(iconHint)[0] ??
+            '')
+          : '');
+      return {
+        launchTarget: rawPath,
+        suggestedName,
+        extractedIconDataUrl: inspected?.posterDataUrl ?? null,
+        iconHintTarget: inspected?.iconLocationHint ?? null,
+      };
+    };
+
+    if (supportedFiles.length === 1 || !onDropShortcutsBatch) {
+      const payload = await buildPayloadForFile(supportedFiles[0]);
+      onDropShortcut(payload);
+      return;
+    }
+
+    const payloads = await Promise.all(
+      supportedFiles.map((file) => buildPayloadForFile(file))
+    );
+    onDropShortcutsBatch(payloads);
   };
 
   return (

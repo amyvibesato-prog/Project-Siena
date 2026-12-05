@@ -1036,4 +1036,19 @@ export class IndexedDBBridgeAdapter implements BridgeAdapter {
   }
 }
 
-export const bridgeAdapter: BridgeAdapter = new IndexedDBBridgeAdapter();
+const webFallbackBridgeAdapter: BridgeAdapter = new IndexedDBBridgeAdapter();
+
+function resolveActiveBridgeAdapter(): BridgeAdapter {
+  if (typeof window !== 'undefined' && window.sienaDesktop?.nativeBridge) {
+    return window.sienaDesktop.nativeBridge;
+  }
+  return webFallbackBridgeAdapter;
+}
+
+export const bridgeAdapter: BridgeAdapter = new Proxy(webFallbackBridgeAdapter, {
+  get(_target, prop, receiver) {
+    const active = resolveActiveBridgeAdapter();
+    const value = Reflect.get(active, prop, receiver);
+    return typeof value === 'function' ? value.bind(active) : value;
+  },
+});
