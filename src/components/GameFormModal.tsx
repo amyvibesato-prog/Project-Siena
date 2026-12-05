@@ -9,10 +9,12 @@ import {
   Info,
   Loader2,
   Search,
+  Sparkles,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
+import { appIconLookupAdapter } from '../storage/AppIconLookupAdapter';
 import { coverLookupAdapter } from '../storage/CoverLookupAdapter';
 import { dialogAdapter } from '../storage/DialogAdapter';
 import type {
@@ -24,8 +26,15 @@ import type {
   ToastItem,
 } from '../types/bridge';
 import type { CoverCandidate } from '../types/covers';
+import {
+  extractAppSearchTerms,
+  matchKnownAppIcon,
+} from '../utils/appIcons';
 import { generateFallbackCover } from '../utils/defaultCovers';
-import { extractGameNameFromLaunchTarget } from '../utils/launchTarget';
+import {
+  extractGameNameFromLaunchTarget,
+  isSupportedShortcutFile,
+} from '../utils/launchTarget';
 import { buildProfileStoragePreview } from '../utils/slug';
 import { type GameFormErrors, validateGameForm } from '../utils/syncStatus';
 
@@ -35,6 +44,7 @@ export interface GameFormPrefillDraft {
   saveBridgeEnabled: boolean;
   autoLookupCover?: boolean;
   categoryId?: string | null;
+  extractedIconDataUrl?: string | null;
 }
 
 interface GameFormModalProps {
@@ -68,7 +78,7 @@ function buildInitialValues(
       name: prefillDraft?.name ?? '',
       itemType,
       categoryId: prefillDraft?.categoryId ?? defaultCategoryId ?? null,
-      coverDataUrl: null,
+      coverDataUrl: prefillDraft?.extractedIconDataUrl ?? null,
       gameSaveDir: '',
       saveFileName: '',
       storageRootDir: defaultStorageRootDir || DEFAULT_STORAGE_ROOT,
@@ -142,11 +152,16 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
   const [isSearchingCovers, setIsSearchingCovers] = useState(false);
   const [coverLookupEmpty, setCoverLookupEmpty] = useState(false);
   const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
+  const [isShortcutDragOver, setIsShortcutDragOver] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const categoryDropdownRef = useRef<HTMLDivElement | null>(null);
+  const shortcutDragDepthRef = useRef(0);
   const searchRequestSeqRef = useRef(0);
+  const userEditedCoverRef = useRef(false);
+  const lastAutoSearchedKeyRef = useRef('');
+  const extractedFileCandidateRef = useRef<CoverCandidate | null>(null);
   const titleId = useId();
   const nameId = useId();
   const saveDirId = useId();
@@ -169,11 +184,16 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
     try {
       const results = await coverLookupAdapter.searchCovers(cleanQuery);
       if (reqId !== searchRequestSeqRef.current) return;
-      setCoverCandidates(results);
-      setCoverLookupEmpty(results.length === 0);
+      const embedded = extractedFileCandidateRef.current;
+      const merged = embedded
+        ? [embedded, ...results.filter((item) => item.id !== embedded.id)]
+        : results;
+      setCoverCandidates(merged);
+      setCoverLookupEmpty(merged.length === 0);
     } catch {
       if (reqId !== searchRequestSeqRef.current) return;
-      setCoverCandidates([]);
+      const embedded = extractedFileCandidateRef.current;
+      setCoverCandidates(embedded ? [embedded] : []);
       setCoverError('Не вдалося знайти обкладинки');
     } finally {
       if (reqId === searchRequestSeqRef.current) {
@@ -182,9 +202,81 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
     }
   }, []);
 
+  const runAppIconSearch = useCallback(
+    async (
+      launchTarget: string,
+      appName: string,
+      options?: { autoApplyFirst?: boolean }
+    ) => {
+      const cleanName = appName.trim();
+      const cleanTarget = launchTarget.trim();
+      if (!cleanName && !cleanTarget) {
+        return;
+      }
+
+      lastAutoSearchedKeyRef.current = `${cleanTarget}|${cleanName}`;
+      const reqId = ++searchRequestSeqRef.current;
+      setIsSearchingCovers(true);
+      setCoverLookupEmpty(false);
+      setCoverError(null);
+      try {
+        const results = await appIconLookupAdapter.searchAppIcons(
+          cleanName,
+          cleanTarget
+        );
+        if (reqId !== searchRequestSeqRef.current) return;
+        const embedded = extractedFileCandidateRef.current;
+        const merged =
+          embedded && !results.some((item) => item.id === embedded.id)
+            ? [embedded, ...results].slice(0, 4)
+            : results;
+        setCoverCandidates(merged);
+        setCoverLookupEmpty(merged.length === 0);
+
+        if (
+          options?.autoApplyFirst &&
+          merged.length > 0 &&
+          !userEditedCoverRef.current
+        ) {
+          const first = merged[0];
+          const dataUrl =
+            await appIconLookupAdapter.resolveAppIconDataUrl(first);
+          if (reqId !== searchRequestSeqRef.current) return;
+          if (dataUrl && !userEditedCoverRef.current) {
+            setSelectedCandidateId(first.id);
+            setValues((prev) =>
+              prev.coverDataUrl && userEditedCoverRef.current
+                ? prev
+                : { ...prev, coverDataUrl: dataUrl }
+            );
+          }
+        }
+      } catch {
+        if (reqId !== searchRequestSeqRef.current) return;
+        const embedded = extractedFileCandidateRef.current;
+        setCoverCandidates(embedded ? [embedded] : []);
+        setCoverError('Не вдалося знайти іконку програми');
+      } finally {
+        if (reqId === searchRequestSeqRef.current) {
+          setIsSearchingCovers(false);
+        }
+      }
+    },
+    []
+  );
+
   useEffect(() => {
     if (isOpen) {
       const activeDraft = mode === 'create' ? prefillDraft : null;
+      userEditedCoverRef.current = false;
+      lastAutoSearchedKeyRef.current = '';
+      extractedFileCandidateRef.current = activeDraft?.extractedIconDataUrl
+        ? {
+            id: 'file-embedded-icon',
+            title: 'Іконка з файлу',
+            thumbnailDataUrl: activeDraft.extractedIconDataUrl,
+          }
+        : null;
       setValues(
         buildInitialValues(
           mode === 'edit' ? initialGame : null,
@@ -198,14 +290,48 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
       setCoverError(null);
       setIsSubmitting(false);
       setIsDragOver(false);
-      setCoverCandidates([]);
-      setSelectedCandidateId(null);
+      setIsShortcutDragOver(false);
+      shortcutDragDepthRef.current = 0;
+      setCoverCandidates(
+        extractedFileCandidateRef.current
+          ? [extractedFileCandidateRef.current]
+          : []
+      );
+      setSelectedCandidateId(extractedFileCandidateRef.current?.id ?? null);
       setIsSearchingCovers(false);
       setCoverLookupEmpty(false);
       setIsCategoryDropdownOpen(false);
 
-      if (
-        !isAppMode &&
+      if (activeDraft?.extractedIconDataUrl) {
+        if (isAppMode) {
+          lastAutoSearchedKeyRef.current = `${activeDraft.launchTarget.trim()}|${activeDraft.name.trim()}`;
+          void runAppIconSearch(activeDraft.launchTarget, activeDraft.name, {
+            autoApplyFirst: false,
+          });
+        } else if (activeDraft.autoLookupCover && activeDraft.name.trim()) {
+          void runCoverSearch(activeDraft.name);
+        }
+      } else if (isAppMode) {
+        if (
+          activeDraft &&
+          (activeDraft.autoLookupCover ||
+            activeDraft.launchTarget.trim() ||
+            activeDraft.name.trim())
+        ) {
+          void runAppIconSearch(activeDraft.launchTarget, activeDraft.name, {
+            autoApplyFirst: true,
+          });
+        } else if (
+          mode === 'edit' &&
+          initialGame &&
+          !initialGame.coverDataUrl &&
+          (initialGame.launchTarget.trim() || initialGame.name.trim())
+        ) {
+          void runAppIconSearch(initialGame.launchTarget, initialGame.name, {
+            autoApplyFirst: true,
+          });
+        }
+      } else if (
         activeDraft?.autoLookupCover &&
         activeDraft.name.trim()
       ) {
@@ -226,6 +352,47 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
     defaultCategoryId,
     defaultStorageRootDir,
     runCoverSearch,
+    runAppIconSearch,
+  ]);
+
+  // Debounced auto-icon lookup when user types program name in create mode
+  useEffect(() => {
+    if (
+      !isOpen ||
+      !isAppMode ||
+      mode !== 'create' ||
+      userEditedCoverRef.current ||
+      values.coverDataUrl
+    ) {
+      return;
+    }
+    const cleanName = values.name.trim();
+    if (cleanName.length < 2) {
+      return;
+    }
+    const searchKey = `${values.launchTarget.trim()}|${cleanName}`;
+    if (searchKey === lastAutoSearchedKeyRef.current) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (
+        !userEditedCoverRef.current &&
+        searchKey !== lastAutoSearchedKeyRef.current
+      ) {
+        void runAppIconSearch(values.launchTarget, cleanName, {
+          autoApplyFirst: true,
+        });
+      }
+    }, 550);
+    return () => window.clearTimeout(timer);
+  }, [
+    isOpen,
+    isAppMode,
+    mode,
+    values.name,
+    values.launchTarget,
+    values.coverDataUrl,
+    runAppIconSearch,
   ]);
 
   const updateField = useCallback(
@@ -256,6 +423,7 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
       const reader = new FileReader();
       reader.onload = () => {
         if (typeof reader.result === 'string') {
+          userEditedCoverRef.current = true;
           setCoverError(null);
           setSelectedCandidateId(null);
           updateField('coverDataUrl', reader.result);
@@ -330,13 +498,26 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
     e.preventDefault();
     e.stopPropagation();
     setIsDragOver(false);
+    setIsShortcutDragOver(false);
+    shortcutDragDepthRef.current = 0;
 
-    const droppedFile = Array.from(e.dataTransfer.files).find((f) =>
-      f.type.startsWith('image/')
-    );
+    const files = Array.from(e.dataTransfer.files);
+    const shortcutFile = files.find((f) => {
+      const electronPath = (f as File & { path?: string }).path;
+      return isSupportedShortcutFile(electronPath || f.name);
+    });
+    if (shortcutFile) {
+      const fallbackPath = (
+        (shortcutFile as File & { path?: string }).path || shortcutFile.name
+      ).trim();
+      void handleApplyPickedOrDroppedFile(fallbackPath, shortcutFile);
+      return;
+    }
+
+    const droppedFile = files.find((f) => f.type.startsWith('image/'));
     if (!droppedFile) {
-      if (e.dataTransfer.files.length > 0) {
-        setCoverError('Перетягніть файл зображення (PNG, JPG, WebP)');
+      if (files.length > 0) {
+        setCoverError('Перетягніть зображення або файл запуску (.exe, .lnk, .url)');
       }
       return;
     }
@@ -344,24 +525,40 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
   };
 
   const handleSelectCandidate = async (candidate: CoverCandidate) => {
+    userEditedCoverRef.current = true;
     setSelectedCandidateId(candidate.id);
     setCoverError(null);
     try {
-      const dataUrl = await coverLookupAdapter.resolveCoverDataUrl(candidate);
+      const dataUrl = isAppMode
+        ? await appIconLookupAdapter.resolveAppIconDataUrl(candidate)
+        : await coverLookupAdapter.resolveCoverDataUrl(candidate);
       if (dataUrl) {
         updateField('coverDataUrl', dataUrl);
       } else {
-        setCoverError('Не вдалося завантажити вибрану обкладинку');
+        setCoverError(
+          isAppMode
+            ? 'Не вдалося завантажити вибрану іконку'
+            : 'Не вдалося завантажити вибрану обкладинку'
+        );
       }
     } catch {
-      setCoverError('Не вдалося завантажити вибрану обкладинку');
+      setCoverError(
+        isAppMode
+          ? 'Не вдалося завантажити вибрану іконку'
+          : 'Не вдалося завантажити вибрану обкладинку'
+      );
     }
   };
 
   const handleLaunchTargetChange = (nextLaunchTarget: string) => {
     const wasNameEmpty = values.name.trim().length === 0;
     const extracted = wasNameEmpty
-      ? extractGameNameFromLaunchTarget(nextLaunchTarget)
+      ? extractGameNameFromLaunchTarget(nextLaunchTarget) ??
+        (isAppMode
+          ? (matchKnownAppIcon(nextLaunchTarget)?.entry.title ??
+            extractAppSearchTerms(nextLaunchTarget)[0] ??
+            null)
+          : null)
       : null;
 
     setValues((prev) => ({
@@ -381,7 +578,18 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
       return next;
     });
 
-    if (!isAppMode && extracted && !values.coverDataUrl) {
+    if (isAppMode) {
+      const effectiveName = values.name.trim() || extracted || '';
+      if (
+        !values.coverDataUrl &&
+        !userEditedCoverRef.current &&
+        (nextLaunchTarget.trim().length > 0 || effectiveName.length > 0)
+      ) {
+        void runAppIconSearch(nextLaunchTarget, effectiveName, {
+          autoApplyFirst: true,
+        });
+      }
+    } else if (extracted && !values.coverDataUrl) {
       void runCoverSearch(extracted);
     }
   };
@@ -400,12 +608,132 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
     }
   };
 
-  const handleBrowseLaunchTarget = async () => {
-    const pickedPath = await dialogAdapter.pickLaunchTarget();
-    if (!pickedPath) {
+  const handleApplyPickedOrDroppedFile = async (
+    rawPath: string,
+    file: File | null
+  ) => {
+    let effectiveTarget = rawPath.trim();
+    let iconHint = effectiveTarget;
+    let inspectedName: string | null = null;
+    let directPoster: string | null = null;
+
+    if (file) {
+      const inspected = await appIconLookupAdapter
+        .extractFromFile(file)
+        .catch(() => null);
+      if (inspected) {
+        if (inspected.resolvedLaunchTarget) {
+          effectiveTarget = inspected.resolvedLaunchTarget;
+        }
+        iconHint = inspected.iconLocationHint || effectiveTarget;
+        inspectedName = inspected.suggestedName;
+        directPoster = inspected.posterDataUrl;
+      }
+    }
+
+    const wasNameEmpty = values.name.trim().length === 0;
+    const extractedName = wasNameEmpty
+      ? extractGameNameFromLaunchTarget(effectiveTarget) ??
+        inspectedName ??
+        extractGameNameFromLaunchTarget(rawPath) ??
+        (isAppMode
+          ? (matchKnownAppIcon(iconHint)?.entry.title ??
+            extractAppSearchTerms(iconHint)[0] ??
+            null)
+          : null)
+      : null;
+
+    const effectiveName = values.name.trim() || extractedName || '';
+
+    if (directPoster) {
+      const fileCandidate: CoverCandidate = {
+        id: 'file-embedded-icon',
+        title: 'Іконка з файлу',
+        thumbnailDataUrl: directPoster,
+      };
+      extractedFileCandidateRef.current = fileCandidate;
+      userEditedCoverRef.current = false;
+      setCoverError(null);
+      setCoverLookupEmpty(false);
+      setSelectedCandidateId(fileCandidate.id);
+      setCoverCandidates([fileCandidate]);
+      setValues((prev) => ({
+        ...prev,
+        launchTarget: effectiveTarget,
+        name:
+          prev.name.trim().length === 0 && extractedName
+            ? extractedName
+            : prev.name,
+        coverDataUrl: directPoster,
+      }));
+      setErrors((prev) => {
+        if (!prev.launchTarget && !(extractedName && prev.name)) return prev;
+        const next = { ...prev };
+        delete next.launchTarget;
+        if (extractedName) {
+          delete next.name;
+        }
+        return next;
+      });
+
+      if (isAppMode) {
+        lastAutoSearchedKeyRef.current = `${effectiveTarget.trim()}|${effectiveName}`;
+        void runAppIconSearch(effectiveTarget, effectiveName, {
+          autoApplyFirst: false,
+        });
+      } else if (effectiveName) {
+        void runCoverSearch(effectiveName);
+      }
       return;
     }
-    handleLaunchTargetChange(pickedPath);
+
+    extractedFileCandidateRef.current = null;
+    setValues((prev) => ({
+      ...prev,
+      launchTarget: effectiveTarget,
+      name:
+        prev.name.trim().length === 0 && extractedName
+          ? extractedName
+          : prev.name,
+    }));
+    setErrors((prev) => {
+      if (!prev.launchTarget && !(extractedName && prev.name)) return prev;
+      const next = { ...prev };
+      delete next.launchTarget;
+      if (extractedName) {
+        delete next.name;
+      }
+      return next;
+    });
+
+    if (isAppMode) {
+      if (
+        !values.coverDataUrl &&
+        !userEditedCoverRef.current &&
+        (effectiveTarget.trim().length > 0 || effectiveName.length > 0)
+      ) {
+        void runAppIconSearch(effectiveTarget, effectiveName, {
+          autoApplyFirst: true,
+        });
+      }
+    } else if (extractedName && !values.coverDataUrl) {
+      void runCoverSearch(extractedName);
+    }
+  };
+
+  const handleBrowseLaunchTarget = async () => {
+    const picked = dialogAdapter.pickLaunchTargetWithFile
+      ? await dialogAdapter.pickLaunchTargetWithFile()
+      : (() => {
+          return dialogAdapter.pickLaunchTarget().then((p) =>
+            p ? { launchTarget: p, file: null } : null
+          );
+        })();
+    const resolved = await picked;
+    if (!resolved) {
+      return;
+    }
+    await handleApplyPickedOrDroppedFile(resolved.launchTarget, resolved.file);
   };
 
   const handlePickSaveFile = async () => {
@@ -482,6 +810,8 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
   };
 
   const handleRemoveCover = () => {
+    userEditedCoverRef.current = true;
+    extractedFileCandidateRef.current = null;
     setCoverError(null);
     setSelectedCandidateId(null);
     updateField('coverDataUrl', null);
@@ -535,8 +865,10 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
     values.saveMode
   );
   const isFolderMode = values.saveMode === 'folder';
-  const canSearchCovers =
-    !isAppMode && values.name.trim().length > 0 && !isSearchingCovers;
+  const canSearchCovers = isAppMode
+    ? (values.name.trim().length > 0 || values.launchTarget.trim().length > 0) &&
+      !isSearchingCovers
+    : values.name.trim().length > 0 && !isSearchingCovers;
 
   return (
     <div
@@ -551,7 +883,53 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="w-full max-w-[760px] max-h-[90vh] flex flex-col rounded-2xl bg-[#131720] border border-white/[0.1] shadow-[0_24px_64px_rgba(0,0,0,0.65)] overflow-hidden"
+        onDragEnter={(e) => {
+          if (e.dataTransfer?.types.includes('Files')) {
+            e.preventDefault();
+            shortcutDragDepthRef.current += 1;
+            setIsShortcutDragOver(true);
+          }
+        }}
+        onDragOver={(e) => {
+          if (e.dataTransfer?.types.includes('Files')) {
+            e.preventDefault();
+          }
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            shortcutDragDepthRef.current = 0;
+            setIsShortcutDragOver(false);
+          } else {
+            shortcutDragDepthRef.current = Math.max(
+              0,
+              shortcutDragDepthRef.current - 1
+            );
+            if (shortcutDragDepthRef.current === 0) {
+              setIsShortcutDragOver(false);
+            }
+          }
+        }}
+        onDrop={(e) => {
+          shortcutDragDepthRef.current = 0;
+          setIsShortcutDragOver(false);
+          const files = Array.from(e.dataTransfer.files ?? []);
+          const shortcutFile = files.find((f) => {
+            const electronPath = (f as File & { path?: string }).path;
+            return isSupportedShortcutFile(electronPath || f.name);
+          });
+          if (!shortcutFile) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const fallbackPath = (
+            (shortcutFile as File & { path?: string }).path || shortcutFile.name
+          ).trim();
+          void handleApplyPickedOrDroppedFile(fallbackPath, shortcutFile);
+        }}
+        className={`w-full max-w-[760px] max-h-[90vh] flex flex-col rounded-2xl bg-[#131720] shadow-[0_24px_64px_rgba(0,0,0,0.65)] overflow-hidden transition-colors border ${
+          isShortcutDragOver
+            ? 'border-[#E5A93C] ring-1 ring-[#E5A93C]/50'
+            : 'border-white/[0.1]'
+        }`}
       >
         {/* Header */}
         <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between shrink-0">
@@ -660,29 +1038,48 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                   <span>Завантажити файл</span>
                 </button>
 
-                {!isAppMode && (
-                  <button
-                    type="button"
-                    disabled={!canSearchCovers}
-                    onClick={() => void runCoverSearch(values.name)}
-                    className="w-full px-3 py-2 rounded-lg bg-[#E5A93C]/[0.1] hover:bg-[#E5A93C]/[0.18] disabled:opacity-45 disabled:cursor-not-allowed border border-[#E5A93C]/35 text-[12px] font-medium text-[#F3C264] inline-flex items-center justify-center gap-1.5 transition-colors"
-                  >
-                    {isSearchingCovers ? (
-                      <Loader2
-                        className="w-3.5 h-3.5 animate-spin shrink-0"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Search
-                        className="w-3.5 h-3.5 shrink-0"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <span>
-                      {isSearchingCovers ? 'Пошук...' : 'Знайти обкладинку'}
-                    </span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  data-testid="auto-fetch-cover-btn"
+                  disabled={!canSearchCovers}
+                  onClick={() => {
+                    if (isAppMode) {
+                      userEditedCoverRef.current = false;
+                      void runAppIconSearch(values.launchTarget, values.name, {
+                        autoApplyFirst: true,
+                      });
+                    } else {
+                      void runCoverSearch(values.name);
+                    }
+                  }}
+                  className="w-full px-3 py-2 rounded-lg bg-[#E5A93C]/[0.1] hover:bg-[#E5A93C]/[0.18] disabled:opacity-45 disabled:cursor-not-allowed border border-[#E5A93C]/35 text-[12px] font-medium text-[#F3C264] inline-flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  {isSearchingCovers ? (
+                    <Loader2
+                      className="w-3.5 h-3.5 animate-spin shrink-0"
+                      aria-hidden="true"
+                    />
+                  ) : isAppMode ? (
+                    <Sparkles
+                      className="w-3.5 h-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Search
+                      className="w-3.5 h-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>
+                    {isSearchingCovers
+                      ? isAppMode
+                        ? 'Пошук іконки...'
+                        : 'Пошук...'
+                      : isAppMode
+                        ? 'Підтягнути іконку'
+                        : 'Знайти обкладинку'}
+                  </span>
+                </button>
 
                 {values.coverDataUrl && (
                   <button
@@ -694,8 +1091,8 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                   </button>
                 )}
 
-                {/* Horizontal Cover Candidates Strip (games only) */}
-                {!isAppMode && coverCandidates.length > 0 && (
+                {/* Horizontal Cover / App Icon Candidates Strip */}
+                {coverCandidates.length > 0 && (
                   <div
                     data-testid="cover-candidates-strip"
                     className="pt-1 flex flex-col gap-1.5"
@@ -726,17 +1123,37 @@ export const GameFormModal: React.FC<GameFormModalProps> = ({
                       })}
                     </div>
 
-                    {!coverLookupAdapter.isNative && (
-                      <p className="text-[10.5px] text-[#8B94A6] leading-snug">
-                        У .exe версії обкладинки автоматично підтягуються зі Steam
-                      </p>
+                    {isAppMode ? (
+                      coverCandidates.some(
+                        (cand) =>
+                          cand.id === 'file-embedded-icon' ||
+                          cand.id.startsWith('native-')
+                      ) ? (
+                        <p className="text-[10.5px] text-emerald-400/85 leading-snug">
+                          Іконку витягнуто безпосередньо з файлу
+                        </p>
+                      ) : (
+                        !appIconLookupAdapter.isNative && (
+                          <p className="text-[10.5px] text-[#8B94A6] leading-snug">
+                            Щоб витягти іконку напряму з файлу, перетягніть або оберіть .exe через «Огляд»
+                          </p>
+                        )
+                      )
+                    ) : (
+                      !coverLookupAdapter.isNative && (
+                        <p className="text-[10.5px] text-[#8B94A6] leading-snug">
+                          У .exe версії обкладинки автоматично підтягуються зі Steam
+                        </p>
+                      )
                     )}
                   </div>
                 )}
 
-                {!isAppMode && coverLookupEmpty && (
+                {coverLookupEmpty && (
                   <p className="text-[11.5px] text-[#8B94A6] leading-snug">
-                    Обкладинок за цією назвою не знайдено
+                    {isAppMode
+                      ? 'Іконку за цією назвою не знайдено'
+                      : 'Обкладинок за цією назвою не знайдено'}
                   </p>
                 )}
 

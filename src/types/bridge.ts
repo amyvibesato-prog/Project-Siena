@@ -101,6 +101,8 @@ export interface BuiltInCategoryCovers {
 
 export type OverlayModeVariant = 'vertical_line' | 'direct_dock';
 
+export type CategoryDisplayMode = 'cards' | 'icons';
+
 export type DirectOverlaySourceType = 'category' | 'custom_list';
 
 export type DirectOverlayPlacement =
@@ -139,6 +141,8 @@ export interface AppSettings {
   directOverlayRows: number;
   directOverlayTileSize: number;
   directOverlayShowLabels: boolean;
+  categoryDisplayMode: CategoryDisplayMode;
+  categoryIconsShowLabels: boolean;
 }
 
 export interface VirtualSaveFile {

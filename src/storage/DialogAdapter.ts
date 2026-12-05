@@ -1,6 +1,7 @@
 import type {
   DesktopDialogBridge,
   PickedFileResult,
+  PickedLaunchTarget,
 } from '../types/dialogs';
 import { splitFilePath } from '../utils/launchTarget';
 
@@ -80,15 +81,28 @@ export function createDialogAdapter(): DesktopDialogBridge {
     },
 
     async pickLaunchTarget(): Promise<string | null> {
+      const result = await this.pickLaunchTargetWithFile?.();
+      return result?.launchTarget ?? null;
+    },
+
+    async pickLaunchTargetWithFile(): Promise<PickedLaunchTarget | null> {
       const native = getNativeDialogBridge();
       if (native) {
-        return native.pickLaunchTarget();
+        if (native.pickLaunchTargetWithFile) {
+          return native.pickLaunchTargetWithFile();
+        }
+        const nativePath = await native.pickLaunchTarget();
+        return nativePath ? { launchTarget: nativePath, file: null } : null;
       }
       const file = await openBrowserFilePicker('.lnk,.exe,.url');
       if (!file) {
         return null;
       }
-      return (file.path || file.name).trim() || null;
+      const launchTarget = (file.path || file.name).trim();
+      if (!launchTarget) {
+        return null;
+      }
+      return { launchTarget, file };
     },
 
     async pickSaveFile(): Promise<PickedFileResult | null> {

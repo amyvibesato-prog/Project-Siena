@@ -5,13 +5,17 @@ import {
   FileUp,
   FolderKanban,
   Gamepad2,
+  Grid3x3,
+  LayoutGrid,
   Pencil,
   Plus,
   RotateCcw,
   Search,
   X,
 } from 'lucide-react';
+import { appIconLookupAdapter } from '../storage/AppIconLookupAdapter';
 import type {
+  CategoryDisplayMode,
   CustomCategory,
   GameProject,
   LibraryItemType,
@@ -19,6 +23,10 @@ import type {
   SaveProfile,
   VirtualSaveFile,
 } from '../types/bridge';
+import {
+  extractAppSearchTerms,
+  matchKnownAppIcon,
+} from '../utils/appIcons';
 import {
   extractGameNameFromLaunchTarget,
   isSupportedShortcutFile,
@@ -28,6 +36,8 @@ import { GameCard } from './GameCard';
 export interface DroppedShortcutPayload {
   launchTarget: string;
   suggestedName: string;
+  extractedIconDataUrl?: string | null;
+  iconHintTarget?: string | null;
 }
 
 export interface LibraryCategoryHeader {
@@ -46,10 +56,14 @@ interface GameLibraryProps {
   selectedGameId: string | null;
   searchQuery: string;
   sortOrder: LibrarySortOrder;
+  displayMode?: CategoryDisplayMode;
+  showIconLabels?: boolean;
   searchInputRef: React.RefObject<HTMLInputElement | null>;
   isLoading: boolean;
   onSearchChange: (value: string) => void;
   onSortChange: (sortOrder: LibrarySortOrder) => void;
+  onDisplayModeChange?: (mode: CategoryDisplayMode) => void;
+  onShowIconLabelsChange?: (showLabels: boolean) => void;
   onResetSearch: () => void;
   onSelectGame: (gameId: string) => void;
   onDoubleClickGame: (game: GameProject) => void;
@@ -75,10 +89,14 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
   selectedGameId,
   searchQuery,
   sortOrder,
+  displayMode = 'cards',
+  showIconLabels = true,
   searchInputRef,
   isLoading,
   onSearchChange,
   onSortChange,
+  onDisplayModeChange,
+  onShowIconLabelsChange,
   onResetSearch,
   onSelectGame,
   onDoubleClickGame,
@@ -88,6 +106,7 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
 }) => {
   const isAppMode = itemType === 'app';
   const isCategoryMode = Boolean(categoryHeader);
+  const isIconsMode = displayMode === 'icons';
   const [isDragOver, setIsDragOver] = useState(false);
   const dragDepthRef = useRef(0);
 
@@ -123,7 +142,7 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
     }
   };
 
-  const handleDrop = (e: React.DragEvent<HTMLElement>) => {
+  const handleDrop = async (e: React.DragEvent<HTMLElement>) => {
     e.preventDefault();
     e.stopPropagation();
     dragDepthRef.current = 0;
@@ -142,11 +161,26 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
       return;
     }
 
-    const rawPath = (supportedFile.path || supportedFile.name).trim();
-    const suggestedName = extractGameNameFromLaunchTarget(rawPath) ?? '';
+    const fallbackPath = (supportedFile.path || supportedFile.name).trim();
+    const inspected = await appIconLookupAdapter
+      .extractFromFile(supportedFile)
+      .catch(() => null);
+    const rawPath = (inspected?.resolvedLaunchTarget || fallbackPath).trim();
+    const iconHint = inspected?.iconLocationHint || rawPath;
+    const suggestedName =
+      extractGameNameFromLaunchTarget(rawPath) ??
+      inspected?.suggestedName ??
+      extractGameNameFromLaunchTarget(fallbackPath) ??
+      (isAppMode
+        ? (matchKnownAppIcon(iconHint)?.entry.title ??
+          extractAppSearchTerms(iconHint)[0] ??
+          '')
+        : '');
     onDropShortcut({
       launchTarget: rawPath,
       suggestedName,
+      extractedIconDataUrl: inspected?.posterDataUrl ?? null,
+      iconHintTarget: inspected?.iconLocationHint ?? null,
     });
   };
 
@@ -208,10 +242,10 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
       <div
         className={`px-6 ${
           categoryHeader ? 'pt-3' : 'pt-5'
-        } pb-4 flex items-center justify-between gap-3 shrink-0`}
+        } pb-4 flex flex-wrap items-center justify-between gap-2.5 shrink-0`}
       >
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <div className="relative w-full max-w-[280px]">
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
+          <div className="relative w-full max-w-[260px]">
             <Search
               className="w-4 h-4 text-[#8B94A6] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
@@ -282,6 +316,86 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
               );
             })}
           </div>
+
+          {/* View Mode Switcher: Cards (existing) vs Icons Only */}
+          {onDisplayModeChange && (
+            <div
+              role="radiogroup"
+              aria-label="Режим відображення"
+              data-testid="library-display-mode-toggle"
+              className="inline-flex items-center p-0.5 rounded-full bg-[#131720] border border-white/[0.08] shrink-0"
+            >
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!isIconsMode}
+                data-testid="library-display-mode-cards"
+                onClick={() => onDisplayModeChange('cards')}
+                className={`px-3 py-1 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                  !isIconsMode
+                    ? 'bg-[#E5A93C]/[0.16] text-[#F3C264] border border-[#E5A93C]/45'
+                    : 'text-[#8B94A6] border border-transparent hover:text-slate-200'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Картки</span>
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={isIconsMode}
+                data-testid="library-display-mode-icons"
+                onClick={() => onDisplayModeChange('icons')}
+                className={`px-3 py-1 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                  isIconsMode
+                    ? 'bg-[#E5A93C]/[0.16] text-[#F3C264] border border-[#E5A93C]/45'
+                    : 'text-[#8B94A6] border border-transparent hover:text-slate-200'
+                }`}
+              >
+                <Grid3x3 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Іконки</span>
+              </button>
+            </div>
+          )}
+
+          {/* Labels Visibility Switch (available in both Cards and Icons modes) */}
+          {onShowIconLabelsChange && (
+            <div
+              role="radiogroup"
+              aria-label="Відображення назв"
+              data-testid="library-icon-labels-toggle"
+              className="inline-flex items-center p-0.5 rounded-full bg-[#131720] border border-white/[0.08] shrink-0"
+            >
+              <button
+                type="button"
+                role="radio"
+                aria-checked={showIconLabels}
+                data-testid="library-icon-labels-on"
+                onClick={() => onShowIconLabelsChange(true)}
+                className={`px-3 py-1 rounded-full text-[12px] font-medium whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                  showIconLabels
+                    ? 'bg-[#E5A93C]/[0.16] text-[#F3C264] border border-[#E5A93C]/45'
+                    : 'text-[#8B94A6] border border-transparent hover:text-slate-200'
+                }`}
+              >
+                З назвами
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!showIconLabels}
+                data-testid="library-icon-labels-off"
+                onClick={() => onShowIconLabelsChange(false)}
+                className={`px-3 py-1 rounded-full text-[12px] font-medium whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                  !showIconLabels
+                    ? 'bg-[#E5A93C]/[0.16] text-[#F3C264] border border-[#E5A93C]/45'
+                    : 'text-[#8B94A6] border border-transparent hover:text-slate-200'
+                }`}
+              >
+                Без назв
+              </button>
+            </div>
+          )}
         </div>
 
         <button
@@ -381,7 +495,12 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
         ) : (
           <div
             data-testid="game-grid"
-            className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5"
+            data-display-mode={isIconsMode ? 'icons' : 'cards'}
+            className={
+              isIconsMode
+                ? 'grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-4'
+                : 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5'
+            }
           >
             {games.map((game) => (
               <GameCard
@@ -397,6 +516,8 @@ export const GameLibrary: React.FC<GameLibraryProps> = ({
                     : undefined
                 }
                 isSelected={game.id === selectedGameId}
+                variant={isIconsMode ? 'icons' : 'cards'}
+                showLabel={showIconLabels}
                 onSelect={onSelectGame}
                 onDoubleClick={onDoubleClickGame}
               />

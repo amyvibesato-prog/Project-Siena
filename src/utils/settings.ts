@@ -1,6 +1,7 @@
 import type {
   AppSettings,
   BackupLimitOption,
+  CategoryDisplayMode,
   DirectOverlayPlacement,
   DirectOverlaySearchPosition,
   DirectOverlaySourceType,
@@ -41,6 +42,11 @@ export const ALLOWED_DIRECT_OVERLAY_PLACEMENTS: readonly DirectOverlayPlacement[
 export const ALLOWED_DIRECT_OVERLAY_SEARCH_POSITIONS: readonly DirectOverlaySearchPosition[] =
   ['top-center', 'center', 'bottom-center'] as const;
 
+export const ALLOWED_CATEGORY_DISPLAY_MODES: readonly CategoryDisplayMode[] = [
+  'cards',
+  'icons',
+] as const;
+
 export const DIRECT_OVERLAY_GRID_MAX = 12;
 export const DIRECT_OVERLAY_TILE_SIZE_MIN = 56;
 export const DIRECT_OVERLAY_TILE_SIZE_MAX = 144;
@@ -73,6 +79,8 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   directOverlayRows: 0,
   directOverlayTileSize: DIRECT_OVERLAY_TILE_SIZE_DEFAULT,
   directOverlayShowLabels: true,
+  categoryDisplayMode: 'cards',
+  categoryIconsShowLabels: true,
 };
 
 function normalizeBoundedInt(
@@ -220,6 +228,12 @@ export function normalizeAppSettings(
     DEFAULT_APP_SETTINGS.directOverlayTileSize
   );
   const directOverlayShowLabels = raw?.directOverlayShowLabels !== false;
+  const categoryDisplayMode = ALLOWED_CATEGORY_DISPLAY_MODES.includes(
+    raw?.categoryDisplayMode as CategoryDisplayMode
+  )
+    ? (raw?.categoryDisplayMode as CategoryDisplayMode)
+    : DEFAULT_APP_SETTINGS.categoryDisplayMode;
+  const categoryIconsShowLabels = raw?.categoryIconsShowLabels !== false;
 
   return {
     defaultStorageRootDir: dir,
@@ -245,6 +259,8 @@ export function normalizeAppSettings(
     directOverlayRows,
     directOverlayTileSize,
     directOverlayShowLabels,
+    categoryDisplayMode,
+    categoryIconsShowLabels,
   };
 }
 

@@ -22,6 +22,7 @@ import {
 } from './components/ProfileFormModal';
 import { TitleBar } from './components/TitleBar';
 import { ToastContainer } from './components/ToastContainer';
+import { appIconLookupAdapter } from './storage/AppIconLookupAdapter';
 import { bridgeAdapter } from './storage/IndexedDBBridgeAdapter';
 import {
   updaterAdapter,
@@ -31,6 +32,7 @@ import type {
   AppSettings,
   AppView,
   BridgeLogEntry,
+  CategoryDisplayMode,
   CustomCategory,
   DeleteGameOptions,
   GameFormValues,
@@ -92,6 +94,46 @@ function detectStandaloneOverlayVariant(): OverlayModeVariant | null {
   return null;
 }
 
+const LIBRARY_DISPLAY_STORAGE_KEY = 'siena_library_display_modes_v1';
+
+interface ViewDisplayPreference {
+  mode: CategoryDisplayMode;
+  showLabels: boolean;
+}
+
+function readViewDisplayPrefs(): Record<'library' | 'apps', ViewDisplayPreference> {
+  const defaults: Record<'library' | 'apps', ViewDisplayPreference> = {
+    library: { mode: 'cards', showLabels: true },
+    apps: { mode: 'cards', showLabels: true },
+  };
+  if (typeof window === 'undefined') return defaults;
+  try {
+    const raw = window.localStorage.getItem(LIBRARY_DISPLAY_STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw) as Partial<
+      Record<'library' | 'apps', Partial<ViewDisplayPreference>>
+    >;
+    return {
+      library: {
+        mode: parsed.library?.mode === 'icons' ? 'icons' : 'cards',
+        showLabels:
+          typeof parsed.library?.showLabels === 'boolean'
+            ? parsed.library.showLabels
+            : true,
+      },
+      apps: {
+        mode: parsed.apps?.mode === 'icons' ? 'icons' : 'cards',
+        showLabels:
+          typeof parsed.apps?.showLabels === 'boolean'
+            ? parsed.apps.showLabels
+            : true,
+      },
+    };
+  } catch {
+    return defaults;
+  }
+}
+
 type ConfirmDialogState =
   | { type: 'delete_profile'; game: GameProject; profile: SaveProfile }
   | { type: 'restore_backup'; backup: SaveBackup }
@@ -143,6 +185,9 @@ export default function App() {
   const [activeOverlayMode, setActiveOverlayMode] =
     useState<OverlayModeVariant | null>(null);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
+  const [libraryDisplayPrefs, setLibraryDisplayPrefs] = useState<
+    Record<'library' | 'apps', ViewDisplayPreference>
+  >(readViewDisplayPrefs);
   const [updaterState, setUpdaterState] = useState<UpdaterState>(
     WEB_UNSUPPORTED_UPDATER_STATE
   );
@@ -173,6 +218,18 @@ export default function App() {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const latestGamesRef = useRef<GameProject[]>(games);
+  latestGamesRef.current = games;
+  const attemptedAutoIconKeysRef = useRef<Set<string>>(new Set());
+  const suppressedAutoIconIdsRef = useRef<Set<string>>(new Set());
+  const isAppMountedRef = useRef(true);
+
+  useEffect(() => {
+    isAppMountedRef.current = true;
+    return () => {
+      isAppMountedRef.current = false;
+    };
+  }, []);
 
   const pushToast = useCallback(
     (message: string, tone: ToastItem['tone'] = 'info') => {
@@ -357,6 +414,79 @@ export default function App() {
       document.documentElement.classList.remove('siena-transparent-overlay');
     };
   }, [isStandaloneOverlay]);
+
+  // Automatically fetch icons for added programs that do not yet have a cover
+  useEffect(() => {
+    if (isLoading || isStandaloneOverlay) {
+      return;
+    }
+
+    const pendingApps = games.filter((item) => {
+      if (item.itemType !== 'app' || item.coverDataUrl) {
+        return false;
+      }
+      if (suppressedAutoIconIdsRef.current.has(item.id)) {
+        return false;
+      }
+      const key = `${item.id}|${item.launchTarget.trim()}|${item.name.trim()}`;
+      return !attemptedAutoIconKeysRef.current.has(key);
+    });
+
+    if (pendingApps.length === 0) {
+      return;
+    }
+
+    for (const app of pendingApps) {
+      const key = `${app.id}|${app.launchTarget.trim()}|${app.name.trim()}`;
+      attemptedAutoIconKeysRef.current.add(key);
+    }
+
+    const queue = [...pendingApps];
+    const workerCount = Math.min(2, queue.length);
+
+    const runWorker = async () => {
+      while (isAppMountedRef.current && queue.length > 0) {
+        const nextApp = queue.shift();
+        if (!nextApp) break;
+        try {
+          const iconDataUrl = await appIconLookupAdapter.autoResolveAppIcon(
+            nextApp.launchTarget,
+            nextApp.name
+          );
+          if (!isAppMountedRef.current || !iconDataUrl) continue;
+
+          const latest = latestGamesRef.current.find(
+            (entry) => entry.id === nextApp.id
+          );
+          if (
+            !latest ||
+            latest.coverDataUrl ||
+            suppressedAutoIconIdsRef.current.has(latest.id)
+          ) {
+            continue;
+          }
+
+          const updated: GameProject = {
+            ...latest,
+            coverDataUrl: iconDataUrl,
+            updatedAt: new Date().toISOString(),
+          };
+          await bridgeAdapter.saveGame(updated);
+          if (!isAppMountedRef.current) continue;
+
+          setGames((prev) =>
+            prev.map((entry) =>
+              entry.id === updated.id && !entry.coverDataUrl ? updated : entry
+            )
+          );
+        } catch {
+          // Ignore silent background icon fetch errors
+        }
+      }
+    };
+
+    void Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+  }, [games, isLoading, isStandaloneOverlay]);
 
   // Hydrate & subscribe to desktop auto-updater bridge (Electron IPC or Web fallback)
   useEffect(() => {
@@ -634,6 +764,12 @@ export default function App() {
         ...candidateItem,
         isMissing: !isAvailable,
       };
+
+      if (isApp && formEditingItem.coverDataUrl && !values.coverDataUrl) {
+        suppressedAutoIconIdsRef.current.add(updatedItem.id);
+      } else if (values.coverDataUrl) {
+        suppressedAutoIconIdsRef.current.delete(updatedItem.id);
+      }
 
       await bridgeAdapter.saveGame(updatedItem);
       setGames((prev) =>
@@ -1293,8 +1429,9 @@ export default function App() {
         launchTarget: payload.launchTarget,
         name: payload.suggestedName,
         saveBridgeEnabled: false,
-        autoLookupCover: itemType === 'game',
+        autoLookupCover: true,
         categoryId,
+        extractedIconDataUrl: payload.extractedIconDataUrl ?? null,
       });
       setFormModalMode('create');
     },
@@ -1805,6 +1942,64 @@ export default function App() {
     [settings, pushToast]
   );
 
+  const handleChangeCategoryDisplayMode = useCallback(
+    async (nextMode: CategoryDisplayMode) => {
+      const nextSettings: AppSettings = {
+        ...settings,
+        categoryDisplayMode: nextMode,
+      };
+      setSettings(nextSettings);
+      try {
+        const saved = await bridgeAdapter.saveSettings(nextSettings);
+        setSettings(saved);
+      } catch (err) {
+        pushToast(formatBridgeError(err), 'error');
+      }
+    },
+    [settings, pushToast]
+  );
+
+  const handleChangeCategoryIconLabels = useCallback(
+    async (showLabels: boolean) => {
+      const nextSettings: AppSettings = {
+        ...settings,
+        categoryIconsShowLabels: showLabels,
+      };
+      setSettings(nextSettings);
+      try {
+        const saved = await bridgeAdapter.saveSettings(nextSettings);
+        setSettings(saved);
+      } catch (err) {
+        pushToast(formatBridgeError(err), 'error');
+      }
+    },
+    [settings, pushToast]
+  );
+
+  const updateViewDisplayPref = useCallback(
+    (tab: 'library' | 'apps', patch: Partial<ViewDisplayPreference>) => {
+      setLibraryDisplayPrefs((prev) => {
+        const next: Record<'library' | 'apps', ViewDisplayPreference> = {
+          ...prev,
+          [tab]: {
+            ...prev[tab],
+            ...patch,
+          },
+        };
+        try {
+          window.localStorage.setItem(
+            LIBRARY_DISPLAY_STORAGE_KEY,
+            JSON.stringify(next)
+          );
+        } catch {
+          // Ignore storage quota errors
+        }
+        return next;
+      });
+    },
+    []
+  );
+
   // --- Auto-Updater Handlers ---
   const handleCheckForUpdates = async () => {
     try {
@@ -1984,10 +2179,18 @@ export default function App() {
               selectedGameId={selectedGameId}
               searchQuery={searchQuery}
               sortOrder={settings.librarySort}
+              displayMode={libraryDisplayPrefs.library.mode}
+              showIconLabels={libraryDisplayPrefs.library.showLabels}
               searchInputRef={searchInputRef}
               isLoading={isLoading}
               onSearchChange={setSearchQuery}
               onSortChange={(nextSort) => void handleChangeLibrarySort(nextSort)}
+              onDisplayModeChange={(mode) =>
+                updateViewDisplayPref('library', { mode })
+              }
+              onShowIconLabelsChange={(showLabels) =>
+                updateViewDisplayPref('library', { showLabels })
+              }
               onResetSearch={() => setSearchQuery('')}
               onSelectGame={setSelectedGameId}
               onDoubleClickGame={handleDoubleClickGame}
@@ -2018,10 +2221,18 @@ export default function App() {
               selectedGameId={selectedAppId}
               searchQuery={searchQuery}
               sortOrder={settings.librarySort}
+              displayMode={libraryDisplayPrefs.apps.mode}
+              showIconLabels={libraryDisplayPrefs.apps.showLabels}
               searchInputRef={searchInputRef}
               isLoading={isLoading}
               onSearchChange={setSearchQuery}
               onSortChange={(nextSort) => void handleChangeLibrarySort(nextSort)}
+              onDisplayModeChange={(mode) =>
+                updateViewDisplayPref('apps', { mode })
+              }
+              onShowIconLabelsChange={(showLabels) =>
+                updateViewDisplayPref('apps', { showLabels })
+              }
               onResetSearch={() => setSearchQuery('')}
               onSelectGame={setSelectedAppId}
               onDoubleClickGame={handleDoubleClickGame}
@@ -2047,6 +2258,14 @@ export default function App() {
               categories={categories}
               items={games}
               isLoading={isLoading}
+              displayMode={settings.categoryDisplayMode}
+              showIconLabels={settings.categoryIconsShowLabels}
+              onDisplayModeChange={(mode) =>
+                void handleChangeCategoryDisplayMode(mode)
+              }
+              onShowIconLabelsChange={(showLabels) =>
+                void handleChangeCategoryIconLabels(showLabels)
+              }
               onOpenCategory={handleOpenCategory}
               onCreateCategory={() =>
                 setCategoryModalState({ mode: 'create', category: null })
@@ -2079,10 +2298,18 @@ export default function App() {
               selectedGameId={selectedCategoryItem?.id ?? null}
               searchQuery={searchQuery}
               sortOrder={settings.librarySort}
+              displayMode={settings.categoryDisplayMode}
+              showIconLabels={settings.categoryIconsShowLabels}
               searchInputRef={searchInputRef}
               isLoading={isLoading}
               onSearchChange={setSearchQuery}
               onSortChange={(nextSort) => void handleChangeLibrarySort(nextSort)}
+              onDisplayModeChange={(mode) =>
+                void handleChangeCategoryDisplayMode(mode)
+              }
+              onShowIconLabelsChange={(showLabels) =>
+                void handleChangeCategoryIconLabels(showLabels)
+              }
               onResetSearch={() => setSearchQuery('')}
               onSelectGame={setSelectedCategoryItemId}
               onDoubleClickGame={handleDoubleClickGame}

@@ -3,11 +3,17 @@ import {
   AppWindow,
   FolderKanban,
   Gamepad2,
+  Grid3x3,
+  LayoutGrid,
   Pencil,
   Plus,
   Trash2,
 } from 'lucide-react';
-import type { CustomCategory, GameProject } from '../types/bridge';
+import type {
+  CategoryDisplayMode,
+  CustomCategory,
+  GameProject,
+} from '../types/bridge';
 import { generateFallbackCover } from '../utils/defaultCovers';
 import {
   formatCategoryCountLabel,
@@ -19,6 +25,10 @@ interface CategoriesViewProps {
   categories: CustomCategory[];
   items: GameProject[];
   isLoading: boolean;
+  displayMode?: CategoryDisplayMode;
+  showIconLabels?: boolean;
+  onDisplayModeChange?: (mode: CategoryDisplayMode) => void;
+  onShowIconLabelsChange?: (showLabels: boolean) => void;
   onOpenCategory: (categoryId: string) => void;
   onCreateCategory: () => void;
   onEditCategory: (category: CustomCategory) => void;
@@ -29,6 +39,7 @@ interface CategoryPortalCardProps {
   category: CustomCategory;
   categoryItems: GameProject[];
   previewItem: GameProject | null;
+  showLabel?: boolean;
   onOpen: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -38,6 +49,7 @@ const CategoryPortalCard: React.FC<CategoryPortalCardProps> = ({
   category,
   categoryItems,
   previewItem,
+  showLabel = true,
   onOpen,
   onEdit,
   onDelete,
@@ -99,6 +111,7 @@ const CategoryPortalCard: React.FC<CategoryPortalCardProps> = ({
         type="button"
         data-testid={`open-category-${category.id}`}
         onClick={onOpen}
+        title={category.name}
         aria-label={`${category.name} — ${countLabel}. ${captionLabel}`}
         className="relative w-full min-h-[320px] sm:min-h-[350px] text-left flex flex-col justify-between p-6 sm:p-7 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#E5A93C]"
       >
@@ -110,7 +123,11 @@ const CategoryPortalCard: React.FC<CategoryPortalCardProps> = ({
             aria-hidden="true"
             draggable={false}
             onError={() => setImgFailed(true)}
-            className="absolute inset-0 w-full h-full object-cover object-center opacity-55 group-hover:opacity-65 group-hover:scale-105 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            className={`absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              showLabel
+                ? 'opacity-55 group-hover:opacity-65'
+                : 'opacity-85 group-hover:opacity-95'
+            }`}
           />
         ) : (
           <div
@@ -126,12 +143,18 @@ const CategoryPortalCard: React.FC<CategoryPortalCardProps> = ({
         {/* Rich Dark Gradient Scrim for High-Contrast Typography */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0B0D12]/55 via-[#0B0D12]/45 to-[#0B0D12]/95"
+          className={`pointer-events-none absolute inset-0 ${
+            showLabel
+              ? 'bg-gradient-to-b from-[#0B0D12]/55 via-[#0B0D12]/45 to-[#0B0D12]/95'
+              : 'bg-gradient-to-b from-[#0B0D12]/35 via-transparent to-[#0B0D12]/35'
+          }`}
         />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B0D12] via-[#0B0D12]/35 to-transparent opacity-90"
-        />
+        {showLabel && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B0D12] via-[#0B0D12]/35 to-transparent opacity-90"
+          />
+        )}
 
         {/* Subtle Warm Top Rim Highlight on Hover */}
         <div
@@ -157,18 +180,140 @@ const CategoryPortalCard: React.FC<CategoryPortalCardProps> = ({
         </div>
 
         {/* Bottom Row: Category Name + Last Launched Caption */}
-        <div className="relative z-10 pt-10 min-w-0">
-          <h2 className="text-[24px] sm:text-[27px] font-bold tracking-tight text-white leading-tight truncate">
-            {category.name}
-          </h2>
-          <p
-            data-testid={`category-caption-${category.id}`}
-            className="mt-2 text-[13px] text-[#C5CCD9] truncate"
+        {showLabel && (
+          <div
+            data-testid={`category-card-meta-${category.id}`}
+            className="relative z-10 pt-10 min-w-0"
           >
-            {captionLabel}
-          </p>
-        </div>
+            <h2
+              data-testid={`category-card-label-${category.id}`}
+              className="text-[24px] sm:text-[27px] font-bold tracking-tight text-white leading-tight truncate"
+            >
+              {category.name}
+            </h2>
+            <p
+              data-testid={`category-caption-${category.id}`}
+              className="mt-2 text-[13px] text-[#C5CCD9] truncate"
+            >
+              {captionLabel}
+            </p>
+          </div>
+        )}
       </button>
+    </div>
+  );
+};
+
+interface CategoryIconTileProps {
+  category: CustomCategory;
+  categoryItems: GameProject[];
+  previewItem: GameProject | null;
+  showLabel: boolean;
+  onOpen: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}
+
+const CategoryIconTile: React.FC<CategoryIconTileProps> = ({
+  category,
+  categoryItems,
+  previewItem,
+  showLabel,
+  onOpen,
+  onEdit,
+  onDelete,
+}) => {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  const isGameDefault = category.defaultItemType === 'game';
+  const Icon = isGameDefault ? Gamepad2 : AppWindow;
+
+  const autoPreviewCover =
+    previewItem && !imgFailed
+      ? previewItem.coverDataUrl || null
+      : null;
+
+  const coverSrc = !imgFailed
+    ? category.coverDataUrl || autoPreviewCover
+    : null;
+
+  const countLabel = formatCategoryCountLabel(categoryItems.length);
+
+  return (
+    <div
+      data-testid={`category-card-${category.id}`}
+      data-view-variant="icon"
+      className="group relative flex flex-col items-center"
+    >
+      {/* Top-Right Hover Actions */}
+      <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200">
+        <button
+          type="button"
+          data-testid={`edit-category-${category.id}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onEdit();
+          }}
+          title="Редагувати категорію"
+          aria-label={`Редагувати категорію «${category.name}»`}
+          className="w-7 h-7 rounded-lg bg-[#0B0D12]/85 hover:bg-[#181D27] backdrop-blur-md border border-white/[0.12] hover:border-[#E5A93C]/60 flex items-center justify-center text-slate-300 hover:text-[#F3C264] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C]"
+        >
+          <Pencil className="w-3 h-3" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          data-testid={`delete-category-${category.id}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete();
+          }}
+          title="Видалити категорію"
+          aria-label={`Видалити категорію «${category.name}»`}
+          className="w-7 h-7 rounded-lg bg-[#0B0D12]/85 hover:bg-rose-500/20 backdrop-blur-md border border-white/[0.12] hover:border-rose-400/50 flex items-center justify-center text-slate-300 hover:text-rose-300 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-rose-400"
+        >
+          <Trash2 className="w-3 h-3" aria-hidden="true" />
+        </button>
+      </div>
+
+      <button
+        type="button"
+        data-testid={`open-category-${category.id}`}
+        onClick={onOpen}
+        title={category.name}
+        aria-label={`${category.name} — ${countLabel}`}
+        className="relative w-full aspect-square rounded-2xl overflow-hidden bg-[#131720] border border-white/[0.09] group-hover:border-[#E5A93C]/75 group-hover:shadow-[0_18px_44px_rgba(0,0,0,0.62),0_0_26px_rgba(229,169,60,0.16)] group-hover:-translate-y-0.5 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5A93C]"
+      >
+        {coverSrc ? (
+          <img
+            src={coverSrc}
+            alt={category.name}
+            draggable={false}
+            onError={() => setImgFailed(true)}
+            className="w-full h-full object-cover object-center group-hover:scale-[1.04] transition-transform duration-300"
+          />
+        ) : (
+          <div
+            className={`w-full h-full flex items-center justify-center transition-transform duration-300 group-hover:scale-[1.04] ${
+              isGameDefault
+                ? 'bg-[radial-gradient(circle_at_50%_35%,rgba(229,169,60,0.2),rgba(19,23,32,0.95)_70%,#0B0D12_100%)]'
+                : 'bg-[radial-gradient(circle_at_50%_35%,rgba(100,116,139,0.22),rgba(19,23,32,0.96)_70%,#0B0D12_100%)]'
+            }`}
+          >
+            <div className="w-12 h-12 rounded-2xl bg-[#0B0D12]/80 border border-white/[0.1] flex items-center justify-center shadow-lg">
+              <Icon className="w-6 h-6 text-[#E5A93C]" aria-hidden="true" />
+            </div>
+          </div>
+        )}
+      </button>
+
+      {showLabel && (
+        <span
+          data-testid={`category-icon-label-${category.id}`}
+          className="mt-2 px-1 text-[13px] font-semibold leading-tight text-slate-100 text-center truncate w-full block"
+        >
+          {category.name}
+        </span>
+      )}
     </div>
   );
 };
@@ -177,11 +322,17 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
   categories,
   items,
   isLoading,
+  displayMode = 'cards',
+  showIconLabels = true,
+  onDisplayModeChange,
+  onShowIconLabelsChange,
   onOpenCategory,
   onCreateCategory,
   onEditCategory,
   onDeleteCategory,
 }) => {
+  const isIconsMode = displayMode === 'icons';
+
   return (
     <section
       aria-label="Категорії"
@@ -190,20 +341,106 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
     >
       <div className="w-full max-w-[1180px] mx-auto flex flex-col gap-7">
         {/* Header Bar */}
-        <header className="flex items-center justify-between gap-4">
+        <header className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-[24px] sm:text-[26px] font-bold tracking-tight text-slate-100">
             Категорії
           </h1>
 
-          <button
-            type="button"
-            data-testid="new-category-btn"
-            onClick={onCreateCategory}
-            className="px-4 py-2 rounded-lg border border-[#E5A93C]/55 bg-[#E5A93C]/[0.08] hover:bg-[#E5A93C]/[0.16] text-[#F3C264] text-[13px] font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5A93C]/70"
-          >
-            <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Нова категорія</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {onDisplayModeChange && (
+              <div
+                role="radiogroup"
+                aria-label="Режим відображення категорій"
+                data-testid="categories-display-mode-toggle"
+                className="inline-flex items-center p-0.5 rounded-full bg-[#131720] border border-white/[0.08] shrink-0"
+              >
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={!isIconsMode}
+                  data-testid="categories-display-mode-cards"
+                  onClick={() => onDisplayModeChange('cards')}
+                  className={`px-3 py-1.5 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                    !isIconsMode
+                      ? 'bg-[#E5A93C]/[0.16] text-[#F3C264] border border-[#E5A93C]/45'
+                      : 'text-[#8B94A6] border border-transparent hover:text-slate-200'
+                  }`}
+                >
+                  <LayoutGrid
+                    className="w-3.5 h-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>Картки</span>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={isIconsMode}
+                  data-testid="categories-display-mode-icons"
+                  onClick={() => onDisplayModeChange('icons')}
+                  className={`px-3 py-1.5 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                    isIconsMode
+                      ? 'bg-[#E5A93C]/[0.16] text-[#F3C264] border border-[#E5A93C]/45'
+                      : 'text-[#8B94A6] border border-transparent hover:text-slate-200'
+                  }`}
+                >
+                  <Grid3x3
+                    className="w-3.5 h-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>Іконки</span>
+                </button>
+              </div>
+            )}
+
+            {onShowIconLabelsChange && (
+              <div
+                role="radiogroup"
+                aria-label="Відображення назв категорій"
+                data-testid="categories-icon-labels-toggle"
+                className="inline-flex items-center p-0.5 rounded-full bg-[#131720] border border-white/[0.08] shrink-0"
+              >
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={showIconLabels}
+                  data-testid="categories-icon-labels-on"
+                  onClick={() => onShowIconLabelsChange(true)}
+                  className={`px-3 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                    showIconLabels
+                      ? 'bg-[#E5A93C]/[0.16] text-[#F3C264] border border-[#E5A93C]/45'
+                      : 'text-[#8B94A6] border border-transparent hover:text-slate-200'
+                  }`}
+                >
+                  З назвами
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={!showIconLabels}
+                  data-testid="categories-icon-labels-off"
+                  onClick={() => onShowIconLabelsChange(false)}
+                  className={`px-3 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap shrink-0 transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E5A93C] ${
+                    !showIconLabels
+                      ? 'bg-[#E5A93C]/[0.16] text-[#F3C264] border border-[#E5A93C]/45'
+                      : 'text-[#8B94A6] border border-transparent hover:text-slate-200'
+                  }`}
+                >
+                  Без назв
+                </button>
+              </div>
+            )}
+
+            <button
+              type="button"
+              data-testid="new-category-btn"
+              onClick={onCreateCategory}
+              className="px-4 py-2 rounded-lg border border-[#E5A93C]/55 bg-[#E5A93C]/[0.08] hover:bg-[#E5A93C]/[0.16] text-[#F3C264] text-[13px] font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5A93C]/70"
+            >
+              <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Нова категорія</span>
+            </button>
+          </div>
         </header>
 
         {/* Loading State */}
@@ -247,10 +484,37 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
               </button>
             </div>
           </div>
-        ) : (
-          /* Portal Cards Grid */
+        ) : isIconsMode ? (
+          /* Icons Grid Mode */
           <div
             data-testid="categories-grid"
+            data-display-mode="icons"
+            className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-5"
+          >
+            {categories.map((category) => {
+              const categoryItems = items.filter(
+                (item) => item.categoryId === category.id
+              );
+              const previewItem = getCategoryPreviewItem(items, category.id);
+              return (
+                <CategoryIconTile
+                  key={category.id}
+                  category={category}
+                  categoryItems={categoryItems}
+                  previewItem={previewItem}
+                  showLabel={showIconLabels}
+                  onOpen={() => onOpenCategory(category.id)}
+                  onEdit={() => onEditCategory(category)}
+                  onDelete={() => onDeleteCategory(category)}
+                />
+              );
+            })}
+          </div>
+        ) : (
+          /* Portal Cards Grid (existing mode) */
+          <div
+            data-testid="categories-grid"
+            data-display-mode="cards"
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
           >
             {categories.map((category) => {
@@ -264,6 +528,7 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
                   category={category}
                   categoryItems={categoryItems}
                   previewItem={previewItem}
+                  showLabel={showIconLabels}
                   onOpen={() => onOpenCategory(category.id)}
                   onEdit={() => onEditCategory(category)}
                   onDelete={() => onDeleteCategory(category)}

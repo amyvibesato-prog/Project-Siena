@@ -49,6 +49,8 @@ test('normalizeAppSettings trims valid storage path and preserves backup counts,
       directOverlayRows: 2,
       directOverlayTileSize: 120,
       directOverlayShowLabels: false,
+      categoryDisplayMode: 'icons',
+      categoryIconsShowLabels: false,
     }),
     {
       defaultStorageRootDir: 'E:\\Vault\\Siena',
@@ -77,6 +79,8 @@ test('normalizeAppSettings trims valid storage path and preserves backup counts,
       directOverlayRows: 2,
       directOverlayTileSize: 120,
       directOverlayShowLabels: false,
+      categoryDisplayMode: 'icons',
+      categoryIconsShowLabels: false,
     }
   );
 
@@ -160,6 +164,8 @@ test('normalizeAppSettings trims valid storage path and preserves backup counts,
   assert.equal(legacyNormalized.directOverlayRows, 0);
   assert.equal(legacyNormalized.directOverlayTileSize, 96);
   assert.equal(legacyNormalized.directOverlayShowLabels, true);
+  assert.equal(legacyNormalized.categoryDisplayMode, 'cards');
+  assert.equal(legacyNormalized.categoryIconsShowLabels, true);
   assert.equal(DEFAULT_APP_SETTINGS.startupView, 'hub');
   assert.equal(DEFAULT_APP_SETTINGS.startupCategoryId, null);
   assert.equal(DEFAULT_APP_SETTINGS.devModeEnabled, false);
@@ -171,6 +177,8 @@ test('normalizeAppSettings trims valid storage path and preserves backup counts,
   assert.equal(DEFAULT_APP_SETTINGS.directOverlayRows, 0);
   assert.equal(DEFAULT_APP_SETTINGS.directOverlayTileSize, 96);
   assert.equal(DEFAULT_APP_SETTINGS.directOverlayShowLabels, true);
+  assert.equal(DEFAULT_APP_SETTINGS.categoryDisplayMode, 'cards');
+  assert.equal(DEFAULT_APP_SETTINGS.categoryIconsShowLabels, true);
 });
 
 test('validateSettingsPath rejects empty path and accepts non-empty Windows path', () => {
