@@ -155,6 +155,7 @@ export interface AppSettings {
   directOverlayColumns: number;
   directOverlayRows: number;
   directOverlayTileSize: number;
+  directOverlayGap: number;
   directOverlayShowLabels: boolean;
   categoryDisplayMode: CategoryDisplayMode;
   categoryIconsShowLabels: boolean;

@@ -103,6 +103,7 @@ export type OverlaySettingsPatch = Partial<
     | 'directOverlayColumns'
     | 'directOverlayRows'
     | 'directOverlayTileSize'
+    | 'directOverlayGap'
     | 'directOverlayShowLabels'
     | 'iconFrameMode'
     | 'libraryIconSize'
@@ -378,6 +379,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         requestedColumns: settings.directOverlayColumns,
         requestedRows: settings.directOverlayRows,
         tileSize: settings.directOverlayTileSize,
+        tileGap: settings.directOverlayGap,
         itemCount: resolvedDirectDockCount,
         showSearch: settings.directOverlayShowSearch,
         searchPosition: settings.directOverlaySearchPosition,
@@ -389,6 +391,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       settings.directOverlayColumns,
       settings.directOverlayRows,
       settings.directOverlayTileSize,
+      settings.directOverlayGap,
       resolvedDirectDockCount,
       settings.directOverlayShowSearch,
       settings.directOverlaySearchPosition,
@@ -2558,6 +2561,63 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   onChange={(e) =>
                     void onUpdateOverlaySettings?.({
                       directOverlayTileSize: Number(e.target.value),
+                    })
+                  }
+                  className="w-full h-1.5 rounded-full bg-[var(--siena-surface-3)] accent-[var(--siena-accent)] cursor-pointer"
+                />
+              </div>
+
+              {/* Direct Dock Tile Gap Slider */}
+              <div className="pt-3 border-t border-[var(--siena-border-subtle)] space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[12.5px] font-medium text-[var(--siena-text-secondary)]">
+                    Відступ між ярликами
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {(
+                      [
+                        { label: 'S', value: 12 },
+                        { label: 'M', value: 18 },
+                        { label: 'L', value: 26 },
+                        { label: 'XL', value: 36 },
+                      ] as const
+                    ).map((preset) => {
+                      const active = settings.directOverlayGap === preset.value;
+                      return (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() =>
+                            void onUpdateOverlaySettings?.({
+                              directOverlayGap: preset.value,
+                            })
+                          }
+                          className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors ${
+                            active
+                              ? 'bg-[rgba(var(--siena-accent-rgb),0.2)] text-[var(--siena-accent-text)] border border-[rgba(var(--siena-accent-rgb),0.45)]'
+                              : 'bg-[var(--siena-bg)] text-[var(--siena-text-muted)] hover:text-[var(--siena-text)] border border-[var(--siena-border)]'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                    <span className="ml-1 text-[11.5px] font-mono tabular-nums text-[var(--siena-accent-text)] min-w-[36px] text-right">
+                      {settings.directOverlayGap}px
+                    </span>
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  min={8}
+                  max={44}
+                  step={2}
+                  value={settings.directOverlayGap}
+                  aria-label="Відступ між ярликами у пікселях"
+                  data-testid="direct-overlay-gap-slider"
+                  onChange={(e) =>
+                    void onUpdateOverlaySettings?.({
+                      directOverlayGap: Number(e.target.value),
                     })
                   }
                   className="w-full h-1.5 rounded-full bg-[var(--siena-surface-3)] accent-[var(--siena-accent)] cursor-pointer"

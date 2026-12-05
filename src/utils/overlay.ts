@@ -534,6 +534,7 @@ export interface DirectDockLayoutParams {
   requestedColumns: number;
   requestedRows: number;
   tileSize: number;
+  tileGap?: number;
   itemCount: number;
   showSearch: boolean;
   searchPosition: DirectOverlaySearchPosition;
@@ -574,6 +575,7 @@ export function computeDirectDockLayout(
     requestedColumns,
     requestedRows,
     tileSize,
+    tileGap,
     itemCount,
     showSearch,
     searchPosition,
@@ -582,7 +584,13 @@ export function computeDirectDockLayout(
 
   const clampedTileSize = Math.min(144, Math.max(56, Math.round(tileSize)));
   const tileGapPx =
-    clampedTileSize < 76 ? 14 : clampedTileSize > 116 ? 22 : 18;
+    typeof tileGap === 'number' && Number.isFinite(tileGap)
+      ? Math.min(44, Math.max(8, Math.round(tileGap)))
+      : clampedTileSize < 76
+        ? 14
+        : clampedTileSize > 116
+          ? 22
+          : 18;
 
   const isSideDockWithCenterSearch =
     !isSearching &&

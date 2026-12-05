@@ -109,6 +109,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   directOverlayColumns: 0,
   directOverlayRows: 0,
   directOverlayTileSize: DIRECT_OVERLAY_TILE_SIZE_DEFAULT,
+  directOverlayGap: 18,
   directOverlayShowLabels: true,
   categoryDisplayMode: 'cards',
   categoryIconsShowLabels: true,
@@ -302,6 +303,12 @@ export function normalizeAppSettings(
     DIRECT_OVERLAY_TILE_SIZE_MAX,
     DEFAULT_APP_SETTINGS.directOverlayTileSize
   );
+  const directOverlayGap = normalizeBoundedInt(
+    raw?.directOverlayGap,
+    8,
+    44,
+    DEFAULT_APP_SETTINGS.directOverlayGap
+  );
   const directOverlayShowLabels = raw?.directOverlayShowLabels !== false;
   const categoryDisplayMode = ALLOWED_CATEGORY_DISPLAY_MODES.includes(
     raw?.categoryDisplayMode as CategoryDisplayMode
@@ -361,6 +368,7 @@ export function normalizeAppSettings(
     directOverlayColumns,
     directOverlayRows,
     directOverlayTileSize,
+    directOverlayGap,
     directOverlayShowLabels,
     categoryDisplayMode,
     categoryIconsShowLabels,

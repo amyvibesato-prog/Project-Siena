@@ -13,7 +13,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   updaterState,
   onUpdateBadgeClick,
 }) => {
-  const versionLabel = `${updaterState?.currentVersion ?? '1.0.2'}v`;
+  const versionLabel = `${updaterState?.currentVersion ?? '1.0.3'}v`;
 
   const renderUpdatePill = () => {
     if (!updaterState) return null;

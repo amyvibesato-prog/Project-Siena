@@ -2316,6 +2316,7 @@ export default function App() {
         columns={settings.directOverlayColumns}
         rows={settings.directOverlayRows}
         tileSize={settings.directOverlayTileSize}
+        tileGap={settings.directOverlayGap}
         showLabels={settings.directOverlayShowLabels}
         iconFrameMode={settings.iconFrameMode}
         sortOrder={settings.librarySort}
@@ -2818,6 +2819,7 @@ export default function App() {
           columns={settings.directOverlayColumns}
           rows={settings.directOverlayRows}
           tileSize={settings.directOverlayTileSize}
+          tileGap={settings.directOverlayGap}
           showLabels={settings.directOverlayShowLabels}
           iconFrameMode={settings.iconFrameMode}
           sortOrder={settings.librarySort}

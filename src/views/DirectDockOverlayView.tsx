@@ -38,6 +38,7 @@ interface DirectDockOverlayViewProps {
   columns?: number;
   rows?: number;
   tileSize?: number;
+  tileGap?: number;
   showLabels?: boolean;
   iconFrameMode?: IconFrameMode;
   sortOrder?: LibrarySortOrder;
@@ -90,6 +91,7 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
   columns = 0,
   rows = 0,
   tileSize = 96,
+  tileGap,
   showLabels = true,
   iconFrameMode = 'ambient_poster',
   sortOrder = 'recent',
@@ -457,6 +459,7 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
         requestedColumns: columns,
         requestedRows: rows,
         tileSize,
+        tileGap,
         itemCount: displayedItems.length,
         showSearch,
         searchPosition,
@@ -469,6 +472,7 @@ export const DirectDockOverlayView: React.FC<DirectDockOverlayViewProps> = ({
       columns,
       rows,
       tileSize,
+      tileGap,
       displayedItems.length,
       showSearch,
       searchPosition,
