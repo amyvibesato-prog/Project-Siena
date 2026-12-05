@@ -129,7 +129,31 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
     side: 'left' | 'right',
     totalOnSide: number
   ) => {
-    const isDense = totalOnSide >= 3;
+    const isUltraDense = totalOnSide >= 10;
+    const isMediumDense = totalOnSide >= 5 && totalOnSide < 10;
+    const isDense = totalOnSide >= 3 && totalOnSide < 5;
+    const fallbackIconClass = isUltraDense
+      ? 'w-8 h-8'
+      : isMediumDense
+        ? 'w-10 h-10'
+        : isDense
+          ? 'w-12 h-12'
+          : 'w-16 h-16';
+    const paddingClass = isUltraDense
+      ? 'p-3'
+      : isMediumDense
+        ? 'p-4'
+        : isDense
+          ? 'p-5'
+          : 'p-7 sm:p-8';
+    const titleClass = isUltraDense
+      ? 'text-[15px] sm:text-[17px] leading-tight'
+      : isMediumDense
+        ? 'text-[17px] sm:text-[20px] leading-tight'
+        : isDense
+          ? 'text-[20px] sm:text-[24px] leading-tight'
+          : 'text-[28px] sm:text-[36px] leading-none';
+
     return (
       <button
         key={`${side}-${cat.id}`}
@@ -156,12 +180,12 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
           >
             {cat.kind === 'builtin_apps' || cat.defaultItemType === 'app' ? (
               <AppWindow
-                className="w-16 h-16 text-[rgba(var(--siena-accent-rgb),0.3)]"
+                className={`${fallbackIconClass} text-[rgba(var(--siena-accent-rgb),0.3)]`}
                 aria-hidden="true"
               />
             ) : (
               <Gamepad2
-                className="w-16 h-16 text-[rgba(var(--siena-accent-rgb),0.3)]"
+                className={`${fallbackIconClass} text-[rgba(var(--siena-accent-rgb),0.3)]`}
                 aria-hidden="true"
               />
             )}
@@ -181,20 +205,18 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
         />
 
         <div
-          className={`relative z-10 h-full flex flex-col justify-end min-w-0 ${
-            isDense ? 'p-5' : 'p-7 sm:p-8'
-          }`}
+          className={`relative z-10 h-full flex flex-col justify-end min-w-0 ${paddingClass}`}
         >
           <div
-            className={`font-bold text-white tracking-tight truncate drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)] ${
-              isDense
-                ? 'text-[22px] sm:text-[26px] leading-tight'
-                : 'text-[28px] sm:text-[36px] leading-none'
-            }`}
+            className={`font-bold text-white tracking-tight truncate drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)] ${titleClass}`}
           >
             {cat.name}
           </div>
-          <div className="mt-2 text-[13px] sm:text-[14px] text-[var(--siena-accent-light)] font-medium tabular-nums drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
+          <div
+            className={`${
+              isUltraDense ? 'mt-1 text-[11.5px]' : 'mt-2 text-[13px] sm:text-[14px]'
+            } text-[var(--siena-accent-light)] font-medium tabular-nums drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]`}
+          >
             {formatCategoryCountLabel(cat.items.length)}
           </div>
         </div>
@@ -202,10 +224,12 @@ export const QuickOverlayView: React.FC<QuickOverlayViewProps> = ({
     );
   };
 
-  const getSideContainerLayout = (count: number) =>
-    count >= 4
-      ? 'grid grid-cols-2 auto-rows-fr gap-4'
-      : 'flex flex-col gap-4';
+  const getSideContainerLayout = (count: number) => {
+    if (count >= 10) return 'grid grid-cols-4 auto-rows-fr gap-2.5';
+    if (count >= 5) return 'grid grid-cols-3 auto-rows-fr gap-3';
+    if (count >= 3) return 'grid grid-cols-2 auto-rows-fr gap-3.5';
+    return 'flex flex-col gap-4';
+  };
 
   const [backdropSnapshot, setBackdropSnapshot] = useState<string | null>(null);
 
