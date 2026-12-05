@@ -137,6 +137,7 @@ export interface AppSettings {
   librarySort: LibrarySortOrder;
   startupView: StartupViewOption;
   startupCategoryId?: string | null;
+  launchAtStartup: boolean;
   devModeEnabled: boolean;
   overlayEnabled: boolean;
   overlayShortcut: string;

@@ -87,6 +87,7 @@ import {
 export type OverlaySettingsPatch = Partial<
   Pick<
     AppSettings,
+    | 'launchAtStartup'
     | 'overlayEnabled'
     | 'overlayShortcut'
     | 'overlayBackdropMode'
@@ -2798,6 +2799,42 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   })}
                 </div>
               </div>
+            </div>
+
+            <div className="pt-3 border-t border-[var(--siena-border-subtle)] flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <div className="text-[12.5px] font-medium text-[var(--siena-text-secondary)]">
+                  Запускати додаток при ввімкненні ПК
+                </div>
+                <div className="text-[11px] text-[var(--siena-text-muted)]">
+                  Автоматичний старт разом із Windows (тихо у системний трей, щоб оверлей працював одразу).
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={settings.launchAtStartup}
+                aria-label="Запускати додаток при ввімкненні ПК"
+                data-testid="launch-at-startup-toggle"
+                onClick={() =>
+                  void onUpdateOverlaySettings?.({
+                    launchAtStartup: !settings.launchAtStartup,
+                  })
+                }
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--siena-accent)] ${
+                  settings.launchAtStartup
+                    ? 'bg-[rgba(var(--siena-accent-rgb),0.28)] border-[rgba(var(--siena-accent-rgb),0.6)]'
+                    : 'bg-[var(--siena-bg)] border-[var(--siena-border-strong)]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 rounded-full transition-transform ${
+                    settings.launchAtStartup
+                      ? 'translate-x-5 bg-[var(--siena-accent)]'
+                      : 'translate-x-1 bg-[var(--siena-text-muted)]'
+                  }`}
+                />
+              </button>
             </div>
 
             {onOpenDirectOverlayPreview && (

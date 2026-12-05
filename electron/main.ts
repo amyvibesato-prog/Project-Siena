@@ -305,6 +305,20 @@ function syncAllOverlayShortcutsFromSettings(): void {
   );
 }
 
+function syncLaunchAtStartupSetting(): void {
+  if (!app.isPackaged || process.platform !== 'win32') return;
+  const settings = store.getSettings();
+  try {
+    app.setLoginItemSettings({
+      openAtLogin: settings.launchAtStartup === true,
+      path: process.execPath,
+      args: ['--autostart'],
+    });
+  } catch {
+    // Non-fatal if OS policy restricts login items
+  }
+}
+
 function setupTray(): void {
   const iconFile = getIconPath('png');
   if (!fs.existsSync(iconFile)) return;
@@ -375,10 +389,14 @@ function createMainWindow(): void {
     mainWindow.maximize();
   }
 
+  const isAutostartLaunch = process.argv.includes('--autostart');
+
   void mainWindow.loadURL(getRendererUrl());
 
   mainWindow.once('ready-to-show', () => {
-    mainWindow?.show();
+    if (!isAutostartLaunch) {
+      mainWindow?.show();
+    }
   });
 
   const persistGeometry = () => {
@@ -529,6 +547,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle('bridge:saveSettings', (_e, settings: AppSettings) => {
     const saved = store.saveSettings(settings);
     syncAllOverlayShortcutsFromSettings();
+    syncLaunchAtStartupSetting();
     return saved;
   });
   ipcMain.handle('bridge:inspectGameFolder', (_e, gameId: string) =>
@@ -719,6 +738,7 @@ if (!gotSingleLock) {
     createMainWindow();
     setupTray();
     syncAllOverlayShortcutsFromSettings();
+    syncLaunchAtStartupSetting();
     setupAutoUpdater();
   });
 

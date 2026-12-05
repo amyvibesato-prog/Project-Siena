@@ -88,6 +88,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   librarySort: 'recent',
   startupView: 'hub',
   startupCategoryId: null,
+  launchAtStartup: false,
   devModeEnabled: false,
   overlayEnabled: false,
   overlayShortcut: DEFAULT_OVERLAY_SHORTCUT,
@@ -226,6 +227,7 @@ export function normalizeAppSettings(
       ? raw.startupCategoryId.trim()
       : null;
 
+  const launchAtStartup = raw?.launchAtStartup === true;
   const devModeEnabled = raw?.devModeEnabled === true;
   const overlayEnabled = raw?.overlayEnabled === true;
   const overlayShortcut = normalizeOverlayShortcut(
@@ -350,6 +352,7 @@ export function normalizeAppSettings(
     librarySort,
     startupView,
     startupCategoryId,
+    launchAtStartup,
     devModeEnabled,
     overlayEnabled,
     overlayShortcut,
