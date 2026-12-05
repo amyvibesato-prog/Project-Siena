@@ -473,6 +473,11 @@ export default function App() {
         setStandaloneOverlayVariant(payload.variant);
         setStandaloneDirectCategoryId(payload.categoryId ?? null);
         setIsLoading(false);
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            window.sienaDesktop?.overlay?.notifyFrameReady?.();
+          });
+        });
         void (async () => {
           try {
             const freshSettings = await bridgeAdapter.getSettings();
@@ -2735,6 +2740,7 @@ export default function App() {
   if (standaloneOverlayVariant === 'direct_dock') {
     return (
       <DirectDockOverlayView
+        key={`standalone-direct-${standaloneDirectCategoryId ?? settings.directOverlayCategoryId}`}
         items={games}
         customCategories={categories}
         sourceType={

@@ -109,7 +109,7 @@ export interface BuiltInCategoryShortcuts {
 
 export type OverlayModeVariant = 'vertical_line' | 'direct_dock';
 
-export type OverlayBackdropMode = 'transparent' | 'dim' | 'blur';
+export type OverlayBackdropMode = 'transparent' | 'dim';
 
 export type CategoryDisplayMode = 'cards' | 'icons';
 

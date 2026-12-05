@@ -1,7 +1,6 @@
 import {
   app,
   BrowserWindow,
-  desktopCapturer,
   dialog,
   globalShortcut,
   ipcMain,
@@ -81,7 +80,6 @@ let currentOverlayVariant: OverlayModeVariant = 'vertical_line';
 let currentOverlayCategoryId: string | null = null;
 let isOverlayVisible = false;
 let isOverlayReady = false;
-let currentOverlayBackdropSnapshot: string | null = null;
 
 let updaterState: UpdaterState = {
   status: 'idle',
@@ -174,7 +172,6 @@ function closeOverlayWindow(forceDestroy: boolean = false): void {
   if (!forceDestroy && shouldKeepOverlayPrewarmed() && overlayWindow && !overlayWindow.isDestroyed()) {
     overlayWindow.hide();
     isOverlayVisible = false;
-    currentOverlayBackdropSnapshot = null;
     return;
   }
   if (overlayWindow && !overlayWindow.isDestroyed()) {
@@ -184,7 +181,6 @@ function closeOverlayWindow(forceDestroy: boolean = false): void {
   isOverlayVisible = false;
   isOverlayReady = false;
   currentOverlayCategoryId = null;
-  currentOverlayBackdropSnapshot = null;
 }
 
 function createOverlayBrowserWindow(
@@ -242,7 +238,6 @@ function createOverlayBrowserWindow(
       isOverlayVisible = false;
       isOverlayReady = false;
       currentOverlayCategoryId = null;
-      currentOverlayBackdropSnapshot = null;
     }
   });
 
@@ -269,26 +264,23 @@ function syncOverlayPrewarmState(): void {
   }
 }
 
-async function captureDisplayBackdrop(
-  displayId: number,
-  width: number,
-  height: number
-): Promise<string | null> {
-  try {
-    const thumbW = Math.min(1280, Math.max(640, Math.round(width / 2)));
-    const thumbH = Math.min(720, Math.max(360, Math.round(height / 2)));
-    const sources = await desktopCapturer.getSources({
-      types: ['screen'],
-      thumbnailSize: { width: thumbW, height: thumbH },
-    });
-    const matched =
-      sources.find((s) => String(s.display_id) === String(displayId)) ??
-      sources[0];
-    if (!matched || matched.thumbnail.isEmpty()) return null;
-    return matched.thumbnail.toDataURL();
-  } catch {
-    return null;
-  }
+function waitForOverlayFrameReady(timeoutMs: number = 140): Promise<void> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const onReady = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      ipcMain.removeListener('overlay:frame-ready', onReady);
+      resolve();
+    }, timeoutMs);
+    ipcMain.once('overlay:frame-ready', onReady);
+  });
 }
 
 async function toggleOverlayWindow(
@@ -311,12 +303,6 @@ async function toggleOverlayWindow(
   const display = screen.getDisplayNearestPoint(cursorPoint);
   const { x, y, width, height } = display.bounds;
 
-  const settings = store.getSettings();
-  currentOverlayBackdropSnapshot =
-    settings.overlayBackdropMode === 'blur'
-      ? await captureDisplayBackdrop(display.id, width, height)
-      : null;
-
   if (overlayWindow && !overlayWindow.isDestroyed() && isOverlayReady) {
     overlayWindow.setBounds({
       x,
@@ -325,13 +311,17 @@ async function toggleOverlayWindow(
       height: Math.max(200, height - 1),
     });
     overlayWindow.setAlwaysOnTop(true, 'screen-saver');
+    const frameWait = waitForOverlayFrameReady(140);
     overlayWindow.webContents.send('overlay:activate', {
       variant,
       categoryId: categoryIdOverride,
     });
-    overlayWindow.show();
-    overlayWindow.focus();
-    isOverlayVisible = true;
+    await frameWait;
+    if (overlayWindow && !overlayWindow.isDestroyed()) {
+      overlayWindow.show();
+      overlayWindow.focus();
+      isOverlayVisible = true;
+    }
     return;
   }
 
@@ -823,7 +813,6 @@ function registerIpcHandlers(): void {
   ipcMain.handle('overlay:close', () => {
     closeOverlayWindow();
   });
-  ipcMain.handle('overlay:getBackdropSnapshot', () => currentOverlayBackdropSnapshot);
   ipcMain.handle(
     'overlay:updateShortcut',
     (_e, shortcut: string, enabled: boolean) => {

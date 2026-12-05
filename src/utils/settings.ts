@@ -242,9 +242,10 @@ export function normalizeAppSettings(
     raw?.overlayShortcut,
     DEFAULT_OVERLAY_SHORTCUT
   );
+  const rawBackdropMode = raw?.overlayBackdropMode as string | undefined;
   const overlayBackdropMode: OverlayBackdropMode =
-    raw?.overlayBackdropMode === 'dim' || raw?.overlayBackdropMode === 'blur'
-      ? raw.overlayBackdropMode
+    rawBackdropMode === 'dim' || rawBackdropMode === 'blur'
+      ? 'dim'
       : 'transparent';
   const overlayLeftCategoryIds = normalizeCategoryIdList(
     raw?.overlayLeftCategoryIds,

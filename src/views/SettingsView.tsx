@@ -3145,7 +3145,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     [
                       { id: 'transparent', label: 'Прозорий' },
                       { id: 'dim', label: 'Затемнення' },
-                      { id: 'blur', label: 'Розмиття' },
                     ] as const
                   ).map((opt) => {
                     const active = settings.overlayBackdropMode === opt.id;

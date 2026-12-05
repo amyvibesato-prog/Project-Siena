@@ -120,7 +120,6 @@ const overlay: OverlayBridge = {
   closeOverlay: () => {
     void ipcRenderer.invoke('overlay:close');
   },
-  getBackdropSnapshot: () => ipcRenderer.invoke('overlay:getBackdropSnapshot'),
   updateOverlayShortcut: (shortcut: string, enabled: boolean) =>
     ipcRenderer.invoke('overlay:updateShortcut', shortcut, enabled),
   updateDirectOverlayShortcut: (shortcut: string, enabled: boolean) =>
@@ -136,6 +135,9 @@ const overlay: OverlayBridge = {
     return () => {
       ipcRenderer.removeListener('overlay:activate', handler);
     };
+  },
+  notifyFrameReady: () => {
+    ipcRenderer.send('overlay:frame-ready');
   },
   onNavigateCategory: (listener: (targetId: string) => void) => {
     const handler = (_event: Electron.IpcRendererEvent, targetId: string) => {
