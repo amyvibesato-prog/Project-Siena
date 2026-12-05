@@ -311,6 +311,7 @@ async function toggleOverlayWindow(
       height: Math.max(200, height - 1),
     });
     overlayWindow.setAlwaysOnTop(true, 'screen-saver');
+    const wasVisible = isOverlayVisible;
     const frameWait = waitForOverlayFrameReady(140);
     overlayWindow.webContents.send('overlay:activate', {
       variant,
@@ -318,9 +319,18 @@ async function toggleOverlayWindow(
     });
     await frameWait;
     if (overlayWindow && !overlayWindow.isDestroyed()) {
-      overlayWindow.show();
-      overlayWindow.focus();
-      isOverlayVisible = true;
+      if (!wasVisible) {
+        // Stage reveal via opacity(0) -> show() -> 25ms settle -> opacity(1)
+        // so DWM flushes the newly rendered React frame without flashing stale pixels.
+        overlayWindow.setOpacity(0);
+        overlayWindow.show();
+        await new Promise<void>((resolve) => setTimeout(resolve, 25));
+      }
+      if (overlayWindow && !overlayWindow.isDestroyed()) {
+        overlayWindow.setOpacity(1);
+        overlayWindow.focus();
+        isOverlayVisible = true;
+      }
     }
     return;
   }
