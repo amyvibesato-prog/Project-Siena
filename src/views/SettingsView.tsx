@@ -7,6 +7,7 @@ import {
   ArrowUp,
   Check,
   CheckCircle2,
+  ChevronDown,
   Columns2,
   Database,
   FlaskConical,
@@ -748,25 +749,137 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
 
+  const [openSections, setOpenSections] = useState<{
+    general: boolean;
+    appearance: boolean;
+    categories: boolean;
+    overlays: boolean;
+    system: boolean;
+  }>(() => ({
+    general: true,
+    appearance: true,
+    categories: false,
+    overlays: true,
+    system:
+      updaterState.status === 'available' ||
+      updaterState.status === 'downloading' ||
+      updaterState.status === 'downloaded',
+  }));
+
+  const toggleSection = (key: keyof typeof openSections) => {
+    setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const setAllSections = (open: boolean) => {
+    setOpenSections({
+      general: open,
+      appearance: open,
+      categories: open,
+      overlays: open,
+      system: open,
+    });
+  };
+
+  const renderCollapsibleBlock = (
+    key: keyof typeof openSections,
+    title: string,
+    subtitle: string,
+    icon: React.ReactNode,
+    badge: string | undefined,
+    content: React.ReactNode
+  ) => {
+    const isOpen = openSections[key];
+    return (
+      <div className="rounded-2xl bg-[var(--siena-surface)] border border-[var(--siena-border)] overflow-hidden transition-colors">
+        <button
+          type="button"
+          onClick={() => toggleSection(key)}
+          aria-expanded={isOpen}
+          className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-[var(--siena-hover-overlay)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--siena-accent)]"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-[rgba(var(--siena-accent-rgb),0.12)] border border-[rgba(var(--siena-accent-rgb),0.28)] flex items-center justify-center shrink-0 text-[var(--siena-accent)]">
+              {icon}
+            </div>
+            <div className="min-w-0">
+              <div className="text-[14px] font-semibold text-[var(--siena-text)] truncate">
+                {title}
+              </div>
+              <div className="text-[11.5px] text-[var(--siena-text-muted)] truncate">
+                {subtitle}
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {badge && (
+              <span className="px-2 py-0.5 rounded-full bg-[var(--siena-surface-2)] border border-[var(--siena-border)] text-[11px] font-medium text-[var(--siena-text-secondary)] whitespace-nowrap">
+                {badge}
+              </span>
+            )}
+            <ChevronDown
+              className={`w-4 h-4 text-[var(--siena-text-muted)] transition-transform duration-200 ${
+                isOpen ? 'rotate-180' : ''
+              }`}
+              aria-hidden="true"
+            />
+          </div>
+        </button>
+        {isOpen && (
+          <div className="px-5 pb-5 pt-4 border-t border-[var(--siena-border-subtle)] flex flex-col gap-5">
+            {content}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <section
       aria-label="Налаштування"
-      className="flex-1 min-h-0 overflow-y-auto bg-[var(--siena-bg)] px-8 pt-7 pb-24"
+      className="flex-1 min-h-0 overflow-y-auto bg-[var(--siena-bg)] px-6 lg:px-8 pt-6 pb-24"
     >
-      <div className="max-w-2xl mx-auto flex flex-col gap-6">
-        <header>
-          <h1 className="text-[22px] font-bold tracking-tight text-[var(--siena-text)]">
-            Налаштування
-          </h1>
-          <p className="mt-1.5 text-[13.5px] text-[var(--siena-text-muted)]">
-            Базові параметри сховища профілів, резервного копіювання та оновлень.
-          </p>
+      <div className="w-full max-w-[1480px] mx-auto flex flex-col gap-5">
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-[22px] font-bold tracking-tight text-[var(--siena-text)]">
+              Налаштування
+            </h1>
+            <p className="mt-1 text-[13px] text-[var(--siena-text-muted)]">
+              Сховище, зовнішній вигляд, швидкі оверлеї, автозапуск та оновлення.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setAllSections(true)}
+              className="px-3 py-1.5 rounded-lg bg-[var(--siena-surface)] hover:bg-[var(--siena-surface-2)] border border-[var(--siena-border)] text-[12px] font-medium text-[var(--siena-text-secondary)] transition-colors"
+            >
+              Розгорнути все
+            </button>
+            <button
+              type="button"
+              onClick={() => setAllSections(false)}
+              className="px-3 py-1.5 rounded-lg bg-[var(--siena-surface)] hover:bg-[var(--siena-surface-2)] border border-[var(--siena-border)] text-[12px] font-medium text-[var(--siena-text-secondary)] transition-colors"
+            >
+              Згорнути все
+            </button>
+          </div>
         </header>
 
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
+          {/* LEFT COLUMN: General & Storage, Appearance, Categories */}
+          <div className="flex flex-col gap-5 min-w-0">
+            {renderCollapsibleBlock(
+              'general',
+              'Загальні та сховище',
+              'Папка сейвів, бекапи, стартовий екран і автозапуск Windows',
+              <FolderCog className="w-4 h-4" aria-hidden="true" />,
+              settings.launchAtStartup ? 'Автозапуск увімк.' : undefined,
+              <>
         {/* Main Settings Form */}
         <form
           onSubmit={handleSubmit}
-          className="rounded-2xl bg-[var(--siena-surface)] border border-[var(--siena-border)] p-6 flex flex-col gap-6"
+          className="flex flex-col gap-5"
         >
           {/* Default Storage Root */}
           <div>
@@ -956,6 +1069,42 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             )}
           </div>
 
+          <div className="pt-3 border-t border-[var(--siena-border-subtle)] flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <div className="text-[13px] font-medium text-[var(--siena-text)]">
+                Запускати додаток при ввімкненні ПК
+              </div>
+              <div className="text-[11.5px] text-[var(--siena-text-muted)]">
+                Автоматичний старт разом із Windows (тихо у системний трей, щоб оверлей працював одразу).
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.launchAtStartup}
+              aria-label="Запускати додаток при ввімкненні ПК"
+              data-testid="launch-at-startup-toggle"
+              onClick={() =>
+                void onUpdateOverlaySettings?.({
+                  launchAtStartup: !settings.launchAtStartup,
+                })
+              }
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--siena-accent)] ${
+                settings.launchAtStartup
+                  ? 'bg-[rgba(var(--siena-accent-rgb),0.28)] border-[rgba(var(--siena-accent-rgb),0.6)]'
+                  : 'bg-[var(--siena-bg)] border-[var(--siena-border-strong)]'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 rounded-full transition-transform ${
+                  settings.launchAtStartup
+                    ? 'translate-x-5 bg-[var(--siena-accent)]'
+                    : 'translate-x-1 bg-[var(--siena-text-muted)]'
+                }`}
+              />
+            </button>
+          </div>
+
           <div className="pt-1 flex items-center justify-end">
             <button
               type="submit"
@@ -967,11 +1116,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </button>
           </div>
         </form>
+              </>
+            )}
 
+            {renderCollapsibleBlock(
+              'appearance',
+              'Зовнішній вигляд',
+              'Тема інтерфейсу, акцентний колір і стиль іконок',
+              <Palette className="w-4 h-4" aria-hidden="true" />,
+              settings.themeMode === 'light'
+                ? 'Світла'
+                : settings.themeMode === 'system'
+                  ? 'Системна'
+                  : 'Темна',
+              <>
         {/* Theme Mode Customization Card */}
         <div
           data-testid="settings-theme-mode-card"
-          className="rounded-2xl bg-[var(--siena-surface)] border border-[var(--siena-border)] p-5 flex flex-col gap-4"
+          className="flex flex-col gap-4"
         >
           <div>
             <div className="flex items-center gap-2 text-[13.5px] font-medium text-[var(--siena-text)]">
@@ -1419,11 +1581,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             />
           </div>
         </div>
+              </>
+            )}
 
+            {renderCollapsibleBlock(
+              'categories',
+              'Категорії та обкладинки',
+              'Обкладинки вбудованих і власних категорій',
+              <FolderKanban className="w-4 h-4" aria-hidden="true" />,
+              `${categories.length + 2}`,
+              <>
         {/* Categories & Cover Art Management */}
         <div
           data-testid="settings-categories-card"
-          className="rounded-2xl bg-[var(--siena-surface)] border border-[var(--siena-border)] p-5 flex flex-col gap-4"
+          className="flex flex-col gap-4"
         >
           <input
             ref={categoryCoverInputRef}
@@ -1665,11 +1836,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           )}
         </div>
+              </>
+            )}
+          </div>
 
+          {/* RIGHT COLUMN: Overlays & System/Updates */}
+          <div className="flex flex-col gap-5 min-w-0">
+            {renderCollapsibleBlock(
+              'overlays',
+              'Швидкі оверлеї (HUD)',
+              'Вертикальна лінія та швидка панель ярликів поверх робочого столу',
+              <LayoutGrid className="w-4 h-4" aria-hidden="true" />,
+              settings.directOverlayEnabled || settings.overlayEnabled
+                ? 'Активно'
+                : 'Вимкнено',
+              <>
         {/* Quick HUD Overlay Mode Section */}
         <div
           data-testid="settings-overlay-card"
-          className="rounded-2xl bg-[var(--siena-surface)] border border-[var(--siena-border)] p-5 flex flex-col gap-5"
+          className="flex flex-col gap-5"
         >
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
@@ -2801,42 +2986,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
-            <div className="pt-3 border-t border-[var(--siena-border-subtle)] flex items-center justify-between gap-4">
-              <div className="min-w-0">
-                <div className="text-[12.5px] font-medium text-[var(--siena-text-secondary)]">
-                  Запускати додаток при ввімкненні ПК
-                </div>
-                <div className="text-[11px] text-[var(--siena-text-muted)]">
-                  Автоматичний старт разом із Windows (тихо у системний трей, щоб оверлей працював одразу).
-                </div>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={settings.launchAtStartup}
-                aria-label="Запускати додаток при ввімкненні ПК"
-                data-testid="launch-at-startup-toggle"
-                onClick={() =>
-                  void onUpdateOverlaySettings?.({
-                    launchAtStartup: !settings.launchAtStartup,
-                  })
-                }
-                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--siena-accent)] ${
-                  settings.launchAtStartup
-                    ? 'bg-[rgba(var(--siena-accent-rgb),0.28)] border-[rgba(var(--siena-accent-rgb),0.6)]'
-                    : 'bg-[var(--siena-bg)] border-[var(--siena-border-strong)]'
-                }`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 rounded-full transition-transform ${
-                    settings.launchAtStartup
-                      ? 'translate-x-5 bg-[var(--siena-accent)]'
-                      : 'translate-x-1 bg-[var(--siena-text-muted)]'
-                  }`}
-                />
-              </button>
-            </div>
-
             {onOpenDirectOverlayPreview && (
               <div className="pt-1 flex items-center justify-end">
                 <button
@@ -2852,9 +3001,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             )}
           </div>
         </div>
+              </>
+            )}
 
+            {renderCollapsibleBlock(
+              'system',
+              'Оновлення, клавіші та система',
+              'GitHub Releases, шпаргалка гарячих клавіш і режим тестування',
+              <RefreshCw className="w-4 h-4" aria-hidden="true" />,
+              `${updaterState.currentVersion}v`,
+              <>
         {/* Keyboard Shortcuts Reference */}
-        <div className="rounded-2xl bg-[var(--siena-surface)] border border-[var(--siena-border)] p-5">
+        <div className="rounded-xl bg-[var(--siena-surface-inset)] border border-[var(--siena-border)] p-4">
           <div className="flex items-center justify-between gap-2 mb-3.5">
             <div className="flex items-center gap-2 text-[13.5px] font-medium text-[var(--siena-text)]">
               <Keyboard className="w-4 h-4 text-[var(--siena-accent)]" aria-hidden="true" />
@@ -3079,12 +3237,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         {/* About App Footer */}
-        <footer className="px-1 flex items-center justify-between text-[12px] text-[var(--siena-text-muted)]">
+        <footer className="px-1 pt-1 flex items-center justify-between text-[12px] text-[var(--siena-text-muted)]">
           <span>Про додаток</span>
           <span className="font-medium text-[var(--siena-text-secondary)] tabular-nums">
             Project Siena • {updaterState.currentVersion}v
           </span>
         </footer>
+              </>
+            )}
+          </div>
+        </div>
       </div>
     </section>
   );
